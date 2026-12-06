@@ -10,6 +10,7 @@ position controller on /arm_controller/commands as [left, right] in radians.
 """
 import math
 import sys
+import time
 
 import rclpy
 from rclpy.node import Node
@@ -37,16 +38,18 @@ def main(args=None):
     node = Node('arms')
     pub = node.create_publisher(Float64MultiArray, '/arm_controller/commands', 10)
     msg = Float64MultiArray(data=[math.radians(left_deg), math.radians(right_deg)])
-    # Wait for the controller to subscribe, otherwise the first messages are lost
-    for _ in range(30):
-        if pub.get_subscription_count() > 0:
-            break
+    # Wait for the controller to subscribe, otherwise the messages are lost.
+    # Discovery can take several seconds for a fresh process.
+    deadline = time.monotonic() + 10.0
+    while pub.get_subscription_count() == 0:
+        if time.monotonic() > deadline:
+            node.get_logger().error('arm_controller not found on /arm_controller/commands: '
+                                    'is the sim running and this terminal sourced?')
+            node.destroy_node()
+            rclpy.shutdown()
+            sys.exit(1)
         rclpy.spin_once(node, timeout_sec=0.1)
-    else:
-        node.get_logger().warn('nobody is listening on /arm_controller/commands: is the sim running?')
-    for _ in range(5):
-        pub.publish(msg)
-        rclpy.spin_once(node, timeout_sec=0.1)
+    pub.publish(msg)
     node.get_logger().info(f'arms set to left {left_deg:.0f} deg, right {right_deg:.0f} deg')
     node.destroy_node()
     rclpy.shutdown()
