@@ -3,7 +3,7 @@
 <package format="3">
   <name>bayrobot_navigation</name>
   <version>0.1.0</version>
-  <description>SLAM (and later Nav2) configuration, maps and launch files for BayRobot</description>
+  <description>SLAM and Nav2 configuration, maps and launch files for BayRobot</description>
   <maintainer email="akliletilahun@gmail.com">Aklile Mengiste</maintainer>
   <license>MIT</license>
 
@@ -11,6 +11,9 @@
 
   <exec_depend>slam_toolbox</exec_depend>
   <exec_depend>nav2_map_server</exec_depend>
+  <exec_depend>nav2_bringup</exec_depend>
+  <exec_depend>nav2_rviz_plugins</exec_depend>
+  <exec_depend>rviz2</exec_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

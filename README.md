@@ -11,7 +11,7 @@ This folder is a ROS 2 Jazzy colcon workspace and the git repository that is sub
 | `bayrobot_description` | ament_cmake | Robot description (URDF/xacro) and an RViz viewer |
 | `bayrobot_control` | ament_cmake | ros2_control configuration: differential drive and the arm position controller |
 | `bayrobot_gazebo` | ament_cmake | Gazebo launch, spawn on the start pad, ROS bridge |
-| `bayrobot_navigation` | ament_cmake | SLAM settings and launch (Nav2 and the saved map to come), adapted from the course `pushbot_navigation` |
+| `bayrobot_navigation` | ament_cmake | SLAM and Nav2 settings, launch files, the saved arena map and a Nav2 RViz view, adapted from the course `pushbot_navigation` |
 | `bayrobot_tasks` | ament_python | Python nodes: arm control now, object detection, pushing and the mission later |
 | `assessment_bay` | ament_cmake | The course arena package, committed as an unchanged copy of [sameerkishore/ros2_assessment_world](https://github.com/sameerkishore/ros2_assessment_world) so a clone builds on its own |
 
@@ -69,6 +69,16 @@ cd ~/Desktop/pde4430_cw/pde4430_ws/src/bayrobot_navigation/maps
 ros2 run nav2_map_server map_saver_cli -f assessment_bay
 ```
 
+Navigate on the saved map (`maps/assessment_bay.yaml`). Start the simulation without its own RViz and close the arms, because Nav2's footprint assumes them closed:
+
+```bash
+ros2 launch bayrobot_gazebo sim.launch.py rviz:=false
+ros2 run bayrobot_tasks arms closed
+ros2 launch bayrobot_navigation navigation.launch.py
+```
+
+AMCL starts at the map origin, which is the spawn pose. In RViz, click "Nav2 Goal" and drag on the map to send a goal.
+
 View the URDF alone, with sliders for the arm joints:
 
 ```bash
@@ -91,7 +101,7 @@ ros2 topic echo /assessment/bay_status
 | 1. Robot spawns on the pad and drives (already implemented in the assesment_bay repo) | done |
 | 2. Flap arms on a position controller | done |
 | 3. Push all three objects into the bay by teleop | next |
-| 4. SLAM map and Nav2 | SLAM set up; map and Nav2 next |
+| 4. SLAM map and Nav2 | map saved; Nav2 reaches goals in a scripted test, RViz check next |
 | 5. Object detector | |
 | 6. Push routine | |
 | 7. Full autonomous mission (v1) | |
