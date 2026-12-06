@@ -6,7 +6,7 @@ ros2_control controllers and bridge the clock and LiDAR to ROS 2.
     ros2 launch bayrobot_gazebo sim.launch.py layout:=random seed:=42     # objects somewhere new
     ros2 launch bayrobot_gazebo sim.launch.py rviz:=false
     ros2 launch bayrobot_gazebo sim.launch.py headless:=true              # no Gazebo window
-    ros2 launch bayrobot_gazebo sim.launch.py render_engine:=ogre2        # native Ubuntu, nicer graphics
+    ros2 launch bayrobot_gazebo sim.launch.py render_engine:=ogre         # virtual machines only: breaks the LiDAR here
 
 Then drive it from a second terminal (the controller expects TwistStamped):
     ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true
@@ -128,8 +128,10 @@ def generate_launch_description():
                               description='Spawn the three objects (false for mapping)'),
         DeclareLaunchArgument('layout', default_value='fixed', description='fixed or random'),
         DeclareLaunchArgument('seed', default_value='-1', description='Seed for layout:=random'),
-        DeclareLaunchArgument('render_engine', default_value='ogre',
-                              description='Gazebo render engine: ogre (safe in VMs) or ogre2'),
+        # ogre2, as in the course pushbot: with ogre (the assessment_bay default)
+        # the GPU LiDAR reads its minimum range on every ray on this machine
+        DeclareLaunchArgument('render_engine', default_value='ogre2',
+                              description='Gazebo render engine: ogre2, or ogre for virtual machines (LiDAR broken)'),
         DeclareLaunchArgument('headless', default_value='false',
                               description='Run Gazebo without its GUI window'),
         DeclareLaunchArgument('rviz', default_value='true', description='Start RViz'),

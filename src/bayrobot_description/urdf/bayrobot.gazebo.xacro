@@ -90,7 +90,11 @@
           </vertical>
         </scan>
         <range>
-          <min>0.12</min>
+          <!-- 0.3 m, not the course 0.12 m: the posts joining the upper and lower
+               plates (bumper ends, arm pivots) cross the scan 0.22-0.28 m from
+               the LiDAR, and slam_toolbox has no minimum range setting of its
+               own, so it would draw them into the map along the robot's path -->
+          <min>0.3</min>
           <max>8.0</max>
           <resolution>0.01</resolution>
         </range>
