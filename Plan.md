@@ -15,7 +15,7 @@ The objects in this world roll forever once they are moving, so pushing is not e
 - Closed, the arms point slightly inward and their tips are closer together than the small sphere and the cylinder are wide. Either one sits in the cage in front of the robot and cannot roll out.
 - Opened, the arms make a V. The large sphere is too big to cage, so it sits in the V, which keeps it centred, and the robot pushes it slowly and steadily all the way to the back wall of the bay, which stops it.
 
-The arms touch the objects low down, below the cylinder's centre of mass, so the cylinder slides instead of falling over.
+The bumper and the arms are each two plates, one low and one high, with an open slot between them, like a door with a letterbox. The low plate handles the small sphere and the cylinder. The high plate touches the big sphere at its middle: when the plates were only low, they pressed on the underside of the ball and lifted it, and it slipped out. The laser scanner looks out through the slot, so the taller plates do not block its view.
 
 ## How it finds things
 

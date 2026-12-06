@@ -48,7 +48,41 @@
        The course PushBot has 0; the arms put the weight in front of the axle and
        the robot tipped onto its nose, so the body moves back until the weight is
        behind the axle and the rear caster carries it. -->
-  <xacro:property name="chassis_x" value="-0.07"/>
+  <xacro:property name="chassis_x" value="-0.09"/>
+
+  <!-- ===================== Two tiers (new) ===================== -->
+  <!-- The bumper and both arms are built the same way, like a door with a
+       letterbox: a lower plate (0.03-0.13 m above the floor, the small sphere and
+       the cylinder), an open slot (0.13-0.20 m) that the LiDAR's scan at 0.15 m
+       looks through, and an upper plate (0.20-0.40 m) that touches the 0.6 m
+       sphere at its middle (0.30 m), so it is pushed level instead of lifted.
+       A post at the end joins the two plates into one rigid part. -->
+  <xacro:property name="body_mid_z"        value="${ground_clearance + chassis_height / 2.0}"/>
+  <xacro:property name="upper_tier_bottom" value="0.20"/>
+  <xacro:property name="upper_tier_top"    value="0.40"/>
+  <!-- The same heights measured from the chassis centre, which is where the
+       bumper and arm links sit -->
+  <xacro:property name="upper_h"   value="${upper_tier_top - upper_tier_bottom}"/>
+  <xacro:property name="upper_mid" value="${(upper_tier_top + upper_tier_bottom) / 2.0 - body_mid_z}"/>
+  <xacro:property name="post_h"    value="${upper_tier_bottom - ground_clearance - chassis_height}"/>
+  <xacro:property name="post_mid"  value="${chassis_height / 2.0 + post_h / 2.0}"/>
+  <!-- Mass centre height of a two-tier part (plates weighted by height) and the
+       height of its outer box, used for its inertia -->
+  <xacro:property name="tiers_mass_z" value="${upper_h * upper_mid / (chassis_height + upper_h)}"/>
+  <xacro:property name="tiers_h"      value="${upper_mid + upper_h / 2.0 + chassis_height / 2.0}"/>
+
+  <!-- One box with matching visual and collision -->
+  <xacro:macro name="solid_box" params="xyz size material">
+    <visual>
+      <origin xyz="${xyz}" rpy="0 0 0"/>
+      <geometry><box size="${size}"/></geometry>
+      <material name="${material}"/>
+    </visual>
+    <collision>
+      <origin xyz="${xyz}" rpy="0 0 0"/>
+      <geometry><box size="${size}"/></geometry>
+    </collision>
+  </xacro:macro>
 
   <!-- ===================== Front bumper (new) ===================== -->
   <!-- A fixed plate across the front of the chassis, a little wider than the
@@ -58,7 +92,7 @@
   <xacro:property name="bumper_depth"  value="0.02"/>
   <xacro:property name="bumper_width"  value="0.45"/>
   <xacro:property name="bumper_height" value="0.10"/>
-  <xacro:property name="bumper_mass"   value="0.20"/>
+  <xacro:property name="bumper_mass"   value="0.30"/>
 
   <!-- ===================== Flap arm parameters (new) ===================== -->
   <!-- Each arm is a flat plate on a vertical axis at an outer corner of the
@@ -78,14 +112,14 @@
        sideways (about 1 m total width), so deploy on the start pad. -->
   <xacro:property name="arm_thickness" value="0.02"/>
   <xacro:property name="arm_height"    value="0.10"/>
-  <xacro:property name="arm_mass"      value="0.20"/>
+  <xacro:property name="arm_mass"      value="0.30"/>
   <xacro:property name="arm_length"    value="0.28"/>
   <!-- Axis position in the chassis frame: the bumper's outer corners. 0.215 m
        out puts the folded plate (0.205 to 0.225 m) 1 cm outside the wheel -->
   <xacro:property name="arm_hinge_x"   value="${chassis_length / 2.0 + bumper_depth / 2.0}"/>
   <xacro:property name="arm_hinge_y"   value="0.215"/>
-  <!-- Plates centred on the chassis height: 0.03 to 0.13 m above the floor,
-       below the cylinder's centre of mass (0.20 m) so it slides rather than tips -->
+  <!-- Lower plate centred on the chassis height (0.03 to 0.13 m above the floor);
+       the upper plate is set in the two-tier block above -->
   <xacro:property name="arm_hinge_z"   value="0.0"/>
   <xacro:property name="arm_lower_limit" value="${-35 * pi / 180}"/>
   <xacro:property name="arm_upper_limit" value="${pi}"/>
@@ -213,15 +247,13 @@
 
   <!-- ===================== Front bumper (new) ===================== -->
   <link name="bumper_link">
-    <visual>
-      <geometry><box size="${bumper_depth} ${bumper_width} ${bumper_height}"/></geometry>
-      <material name="grey"/>
-    </visual>
-    <collision>
-      <geometry><box size="${bumper_depth} ${bumper_width} ${bumper_height}"/></geometry>
-    </collision>
-    <xacro:inertial_box mass="${bumper_mass}" x="${bumper_depth}" y="${bumper_width}" z="${bumper_height}">
-      <origin xyz="0 0 0" rpy="0 0 0"/>
+    <!-- Lower plate, upper plate, and a post at each end joining them -->
+    <xacro:solid_box xyz="0 0 0" size="${bumper_depth} ${bumper_width} ${bumper_height}" material="grey"/>
+    <xacro:solid_box xyz="0 0 ${upper_mid}" size="${bumper_depth} ${bumper_width} ${upper_h}" material="grey"/>
+    <xacro:solid_box xyz="0 ${bumper_width / 2.0 - bumper_depth / 2.0} ${post_mid}" size="${bumper_depth} ${bumper_depth} ${post_h}" material="grey"/>
+    <xacro:solid_box xyz="0 ${-bumper_width / 2.0 + bumper_depth / 2.0} ${post_mid}" size="${bumper_depth} ${bumper_depth} ${post_h}" material="grey"/>
+    <xacro:inertial_box mass="${bumper_mass}" x="${bumper_depth}" y="${bumper_width}" z="${tiers_h}">
+      <origin xyz="0 0 ${tiers_mass_z}" rpy="0 0 0"/>
     </xacro:inertial_box>
   </link>
 
@@ -237,18 +269,13 @@
        angle swings either arm outward. -->
   <xacro:macro name="flap_arm" params="side reflect">
     <link name="${side}_arm_link">
-      <!-- The plate extends from the axis along the arm's local +x -->
-      <visual>
-        <origin xyz="${arm_length / 2.0} 0 0" rpy="0 0 0"/>
-        <geometry><box size="${arm_length} ${arm_thickness} ${arm_height}"/></geometry>
-        <material name="red"/>
-      </visual>
-      <collision>
-        <origin xyz="${arm_length / 2.0} 0 0" rpy="0 0 0"/>
-        <geometry><box size="${arm_length} ${arm_thickness} ${arm_height}"/></geometry>
-      </collision>
-      <xacro:inertial_box mass="${arm_mass}" x="${arm_length}" y="${arm_thickness}" z="${arm_height}">
-        <origin xyz="${arm_length / 2.0} 0 0" rpy="0 0 0"/>
+      <!-- The plates extend from the axis along the arm's local +x: lower plate,
+           upper plate, and a post at the axis joining them -->
+      <xacro:solid_box xyz="${arm_length / 2.0} 0 0" size="${arm_length} ${arm_thickness} ${arm_height}" material="red"/>
+      <xacro:solid_box xyz="${arm_length / 2.0} 0 ${upper_mid}" size="${arm_length} ${arm_thickness} ${upper_h}" material="red"/>
+      <xacro:solid_box xyz="${arm_thickness / 2.0} 0 ${post_mid}" size="${arm_thickness} ${arm_thickness} ${post_h}" material="red"/>
+      <xacro:inertial_box mass="${arm_mass}" x="${arm_length}" y="${arm_thickness}" z="${tiers_h}">
+        <origin xyz="${arm_length / 2.0} 0 ${tiers_mass_z}" rpy="0 0 0"/>
       </xacro:inertial_box>
     </link>
 
