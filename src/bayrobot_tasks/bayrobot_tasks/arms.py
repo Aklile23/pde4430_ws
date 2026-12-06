@@ -1,0 +1,56 @@
+"""Set the flap arm angles.
+
+    ros2 run bayrobot_tasks arms folded      # -90 deg, flat across the front, tips meet: fits the start pad
+    ros2 run bayrobot_tasks arms open        # +45 deg, V shape for the large sphere
+    ros2 run bayrobot_tasks arms closed      #   0 deg, parallel: holds the small objects
+    ros2 run bayrobot_tasks arms 20 20       # any angles in degrees, left then right
+
+Positive is outward on both arms. The command goes to the ros2_control
+position controller on /arm_controller/commands as [left, right] in radians.
+"""
+import math
+import sys
+
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import Float64MultiArray
+
+# Named poses, in degrees. Tune these from the teleop pushing trials.
+POSES = {
+    'folded': (-90.0, -90.0),
+    'open': (45.0, 45.0),
+    'closed': (0.0, 0.0),
+}
+
+
+def parse_args(argv):
+    if len(argv) == 1 and argv[0] in POSES:
+        return POSES[argv[0]]
+    if len(argv) == 2:
+        return float(argv[0]), float(argv[1])
+    raise SystemExit(__doc__)
+
+
+def main(args=None):
+    left_deg, right_deg = parse_args(sys.argv[1:])
+    rclpy.init(args=args)
+    node = Node('arms')
+    pub = node.create_publisher(Float64MultiArray, '/arm_controller/commands', 10)
+    msg = Float64MultiArray(data=[math.radians(left_deg), math.radians(right_deg)])
+    # Wait for the controller to subscribe, otherwise the first messages are lost
+    for _ in range(30):
+        if pub.get_subscription_count() > 0:
+            break
+        rclpy.spin_once(node, timeout_sec=0.1)
+    else:
+        node.get_logger().warn('nobody is listening on /arm_controller/commands: is the sim running?')
+    for _ in range(5):
+        pub.publish(msg)
+        rclpy.spin_once(node, timeout_sec=0.1)
+    node.get_logger().info(f'arms set to left {left_deg:.0f} deg, right {right_deg:.0f} deg')
+    node.destroy_node()
+    rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()

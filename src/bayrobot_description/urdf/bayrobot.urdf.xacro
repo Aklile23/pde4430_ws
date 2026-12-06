@@ -1,0 +1,245 @@
+<?xml version="1.0"?>
+<!--
+  BayRobot, version 1: the PDE4430 PushBot base with two flap arms.
+
+  The base (chassis, two drive wheels, rear caster, 2D LiDAR) is the course
+  PushBot, kept as it is. The only addition is the two arms at the front, each
+  a flat plate on a vertical revolute joint, so they can fold flat for the
+  start pad, open into a V to guide the large sphere, or close to hold the
+  small sphere and the cylinder.
+
+  Frames (REP 103 / REP 105: x forward, y left, z up):
+    base_footprint  - on the ground, directly below the wheel axle centre
+    base_link       - at the wheel axle height
+    chassis_link, left/right_wheel_link, caster_link, lidar_link
+    left/right_arm_link - the flap arms, hinged at the front corners
+
+  Units: metres, kilograms, radians.
+-->
+<robot name="bayrobot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:include filename="$(find bayrobot_description)/urdf/inertial_macros.xacro"/>
+
+  <!-- ===================== Base parameters (PushBot, unchanged) ===================== -->
+  <xacro:property name="chassis_length" value="0.40"/>
+  <xacro:property name="chassis_width"  value="0.30"/>
+  <xacro:property name="chassis_height" value="0.10"/>
+  <xacro:property name="chassis_mass"   value="3.0"/>
+  <xacro:property name="ground_clearance" value="0.03"/>
+
+  <xacro:property name="wheel_radius" value="0.06"/>
+  <xacro:property name="wheel_width"  value="0.04"/>
+  <xacro:property name="wheel_mass"   value="0.3"/>
+  <!-- Distance between the wheel centres (left to right). Must match controllers.yaml -->
+  <xacro:property name="wheel_separation" value="${chassis_width + wheel_width + 0.01}"/>
+
+  <!-- Sized so the caster touches the ground at the same level as the wheels -->
+  <xacro:property name="caster_radius" value="${wheel_radius - ground_clearance}"/>
+  <xacro:property name="caster_mass"   value="0.1"/>
+  <xacro:property name="caster_x"      value="${-chassis_length / 2.0 + caster_radius + 0.02}"/>
+
+  <xacro:property name="lidar_radius" value="0.04"/>
+  <xacro:property name="lidar_height" value="0.04"/>
+  <xacro:property name="lidar_mass"   value="0.15"/>
+
+  <!-- Chassis centre height, measured from base_link (the wheel axle) -->
+  <xacro:property name="chassis_z" value="${ground_clearance - wheel_radius + chassis_height / 2.0}"/>
+
+  <!-- ===================== Flap arm parameters (new) ===================== -->
+  <!-- Each arm is a flat plate that turns about the vertical edge of a front
+       corner of the chassis. The joint axis is that edge and the plate's inner
+       corner sits on it, so there is no hinge part and no gap: at 0 deg the
+       plate continues the side wall straight forward, folded it lies flat
+       against the front face. Positive is outward (away from the centre line)
+       for BOTH arms, so one number means the same thing on each side.
+
+       The arm is exactly half the body width long, so when both arms fold
+       inward (-90 deg) they lie flat across the front face and their tips
+       meet in the middle: the front is closed and the robot fits the 0.5 m
+       start pad. That length is forced by the pad: a longer arm would have to
+       stick out past it or overlap the other arm.
+
+       Useful angles (see Plan.md):
+         folded  -90 deg  flat across the front, tips meet, fits the start pad
+         open    +45 deg  V shape; the 0.6 m sphere rests on the plates and
+                          the chassis face, the plates stop it drifting sideways
+         closed    0 deg  plates parallel, 0.26 m apart, hold the 0.2 m objects -->
+  <xacro:property name="arm_thickness" value="0.02"/>
+  <xacro:property name="arm_height"    value="0.10"/>
+  <xacro:property name="arm_mass"      value="0.10"/>
+  <!-- Axis position in the chassis frame: the front corner edge -->
+  <xacro:property name="arm_hinge_x"       value="${chassis_length / 2.0}"/>
+  <xacro:property name="arm_hinge_y"       value="${chassis_width / 2.0}"/>
+  <!-- 2 mm short of the centre line so the folded tips touch without overlapping -->
+  <xacro:property name="arm_length"        value="${arm_hinge_y - 0.002}"/>
+  <!-- Arm plate centred on the chassis height: spans 0.03 to 0.13 m above the floor,
+       below the cylinder's centre of mass (0.20 m) so it slides rather than tips -->
+  <xacro:property name="arm_hinge_z"       value="0.0"/>
+  <xacro:property name="arm_lower_limit"   value="${-pi/2}"/>
+  <xacro:property name="arm_upper_limit"   value="${pi/3}"/>
+
+  <!-- ===================== Materials ===================== -->
+  <material name="blue">  <color rgba="0.15 0.35 0.75 1.0"/></material>
+  <material name="black"> <color rgba="0.1 0.1 0.1 1.0"/></material>
+  <material name="grey">  <color rgba="0.6 0.6 0.6 1.0"/></material>
+  <material name="orange"><color rgba="1.0 0.5 0.0 1.0"/></material>
+  <material name="red">   <color rgba="0.8 0.15 0.1 1.0"/></material>
+
+  <!-- ===================== base_footprint and base_link ===================== -->
+  <link name="base_footprint"/>
+
+  <link name="base_link"/>
+
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${wheel_radius}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================== Chassis ===================== -->
+  <link name="chassis_link">
+    <visual>
+      <geometry><box size="${chassis_length} ${chassis_width} ${chassis_height}"/></geometry>
+      <material name="blue"/>
+    </visual>
+    <collision>
+      <geometry><box size="${chassis_length} ${chassis_width} ${chassis_height}"/></geometry>
+    </collision>
+    <xacro:inertial_box mass="${chassis_mass}" x="${chassis_length}" y="${chassis_width}" z="${chassis_height}">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_box>
+  </link>
+
+  <joint name="chassis_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="chassis_link"/>
+    <origin xyz="0 0 ${chassis_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================== Drive wheels ===================== -->
+  <!-- side: "left" or "right"; reflect: +1 for left, -1 for right -->
+  <xacro:macro name="wheel" params="side reflect">
+    <link name="${side}_wheel_link">
+      <visual>
+        <!-- Cylinders point along z by default; roll by 90 degrees so the axis lies along y -->
+        <origin xyz="0 0 0" rpy="${-pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+        <material name="black"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${-pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+      </collision>
+      <xacro:inertial_cylinder mass="${wheel_mass}" length="${wheel_width}" radius="${wheel_radius}">
+        <origin xyz="0 0 0" rpy="${-pi/2} 0 0"/>
+      </xacro:inertial_cylinder>
+    </link>
+
+    <joint name="${side}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${side}_wheel_link"/>
+      <origin xyz="0 ${reflect * wheel_separation / 2.0} 0" rpy="0 0 0"/>
+      <!-- Positive rotation about +y drives the robot forward -->
+      <axis xyz="0 1 0"/>
+    </joint>
+
+    <gazebo reference="${side}_wheel_link">
+      <mu1>1.0</mu1>
+      <mu2>1.0</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:wheel side="left"  reflect="1"/>
+  <xacro:wheel side="right" reflect="-1"/>
+
+  <!-- ===================== Caster (rear support) ===================== -->
+  <!-- A frictionless sphere: simpler and more stable in simulation than a swivelling caster -->
+  <link name="caster_link">
+    <visual>
+      <geometry><sphere radius="${caster_radius}"/></geometry>
+      <material name="grey"/>
+    </visual>
+    <collision>
+      <geometry><sphere radius="${caster_radius}"/></geometry>
+    </collision>
+    <xacro:inertial_sphere mass="${caster_mass}" radius="${caster_radius}">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_sphere>
+  </link>
+
+  <joint name="caster_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="caster_link"/>
+    <origin xyz="${caster_x} 0 ${caster_radius - wheel_radius}" rpy="0 0 0"/>
+  </joint>
+
+  <gazebo reference="caster_link">
+    <mu1>0.0</mu1>
+    <mu2>0.0</mu2>
+  </gazebo>
+
+  <!-- ===================== 2D LiDAR ===================== -->
+  <link name="lidar_link">
+    <visual>
+      <geometry><cylinder radius="${lidar_radius}" length="${lidar_height}"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <collision>
+      <geometry><cylinder radius="${lidar_radius}" length="${lidar_height}"/></geometry>
+    </collision>
+    <xacro:inertial_cylinder mass="${lidar_mass}" length="${lidar_height}" radius="${lidar_radius}">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_cylinder>
+  </link>
+
+  <joint name="lidar_joint" type="fixed">
+    <parent link="chassis_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="0.05 0 ${chassis_height / 2.0 + lidar_height / 2.0}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================== Flap arms (new) ===================== -->
+  <!-- side: "left" or "right"; reflect: +1 for left, -1 for right.
+       The joint axis is +z on the left and -z on the right, so a positive
+       angle swings either arm outward. -->
+  <xacro:macro name="flap_arm" params="side reflect">
+    <link name="${side}_arm_link">
+      <!-- The plate extends from the axis along the arm's local +x, offset half
+           a thickness outward so its inner face is the side-wall plane: it folds
+           flat onto the front face instead of into the body -->
+      <visual>
+        <origin xyz="${arm_length / 2.0} ${reflect * arm_thickness / 2.0} 0" rpy="0 0 0"/>
+        <geometry><box size="${arm_length} ${arm_thickness} ${arm_height}"/></geometry>
+        <material name="red"/>
+      </visual>
+      <collision>
+        <origin xyz="${arm_length / 2.0} ${reflect * arm_thickness / 2.0} 0" rpy="0 0 0"/>
+        <geometry><box size="${arm_length} ${arm_thickness} ${arm_height}"/></geometry>
+      </collision>
+      <xacro:inertial_box mass="${arm_mass}" x="${arm_length}" y="${arm_thickness}" z="${arm_height}">
+        <origin xyz="${arm_length / 2.0} ${reflect * arm_thickness / 2.0} 0" rpy="0 0 0"/>
+      </xacro:inertial_box>
+    </link>
+
+    <joint name="${side}_arm_joint" type="revolute">
+      <parent link="chassis_link"/>
+      <child link="${side}_arm_link"/>
+      <origin xyz="${arm_hinge_x} ${reflect * arm_hinge_y} ${arm_hinge_z}" rpy="0 0 0"/>
+      <axis xyz="0 0 ${reflect}"/>
+      <limit lower="${arm_lower_limit}" upper="${arm_upper_limit}" effort="5.0" velocity="2.0"/>
+      <dynamics damping="0.1" friction="0.05"/>
+    </joint>
+
+    <gazebo reference="${side}_arm_link">
+      <mu1>0.8</mu1>
+      <mu2>0.8</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:flap_arm side="left"  reflect="1"/>
+  <xacro:flap_arm side="right" reflect="-1"/>
+
+  <!-- Simulation parts: ros2_control hardware, Gazebo plugin, LiDAR sensor -->
+  <xacro:include filename="$(find bayrobot_description)/urdf/bayrobot.gazebo.xacro"/>
+
+</robot>

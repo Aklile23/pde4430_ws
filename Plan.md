@@ -8,9 +8,9 @@ The robot has to move three objects into a loading bay: a large blue sphere, a s
 
 ## The robot, version 1
 
-I am keeping the course PushBot as it is: a box chassis, two driven wheels, one caster wheel at the back, and a laser scanner on top. The only thing I add is two flat arms at the front, one on each side, each on a hinge so it can swing in and out.
+I am keeping the course PushBot as it is: a box chassis, two driven wheels, one caster wheel at the back, and a laser scanner on top. The only thing I add is two flat arms at the front, one on each side, each on a hinge pin at a front corner so it can swing in and out.
 
-- Folded flat, the robot fits the start square.
+- Each arm is half the body width long. Folded inward, the two lie flat across the front and their tips meet in the middle, so the robot fits the start square with a closed front.
 - Swung part-way out, the arms make a V in front of the robot. The large sphere is wider than the robot, so it cannot be gripped. Instead it sits in the V and the arms keep it centred while the robot pushes it.
 - Swung nearly closed, the arms hold the small sphere or the cylinder between them.
 
