@@ -1,12 +1,13 @@
 """Set the flap arm angles.
 
-    ros2 run bayrobot_tasks arms folded      # -90 deg, flat across the front, tips meet: fits the start pad
+    ros2 run bayrobot_tasks arms folded      # 180 deg, back along the sides: fits the start pad
+    ros2 run bayrobot_tasks arms closed      # -30 deg, cage for the small sphere and the cylinder
     ros2 run bayrobot_tasks arms open        # +45 deg, V shape for the large sphere
-    ros2 run bayrobot_tasks arms closed      #   0 deg, parallel: holds the small objects
     ros2 run bayrobot_tasks arms 20 20       # any angles in degrees, left then right
 
-Positive is outward on both arms. The command goes to the ros2_control
-position controller on /arm_controller/commands as [left, right] in radians.
+Positive is outward on both arms, 0 is straight ahead. The command goes to the
+ros2_control position controller on /arm_controller/commands as [left, right]
+in radians.
 """
 import math
 import sys
@@ -18,9 +19,9 @@ from std_msgs.msg import Float64MultiArray
 
 # Named poses, in degrees. Tune these from the teleop pushing trials.
 POSES = {
-    'folded': (-90.0, -90.0),
+    'folded': (180.0, 180.0),
+    'closed': (-30.0, -30.0),
     'open': (45.0, 45.0),
-    'closed': (0.0, 0.0),
 }
 
 

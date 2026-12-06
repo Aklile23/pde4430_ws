@@ -12,7 +12,9 @@ Then drive it from a second terminal (the controller expects TwistStamped):
     ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true
 
 and move the arms:
-    ros2 run bayrobot_tasks arms open      # or closed / folded / <left_deg> <right_deg>
+    ros2 run bayrobot_tasks arms open      # or closed, folded, or <left_deg> <right_deg>
+
+The robot spawns with the arms folded back so it fits the start pad.
 """
 import os
 
@@ -61,7 +63,8 @@ def generate_launch_description():
     )
 
     # Reads /robot_description and asks Gazebo to create the robot on the start pad,
-    # facing the bay (+y). The world's start pad is at (0, -2.6).
+    # facing the bay (+y). The world's start pad is centred at (0, -2.6); the folded
+    # robot's footprint centre is 6 cm behind base_footprint, so spawn 6 cm forward.
     spawn = Node(
         package='ros_gz_sim',
         executable='create',
@@ -131,7 +134,7 @@ def generate_launch_description():
                               description='Run Gazebo without its GUI window'),
         DeclareLaunchArgument('rviz', default_value='true', description='Start RViz'),
         DeclareLaunchArgument('x', default_value='0.0', description='Spawn x (m)'),
-        DeclareLaunchArgument('y', default_value='-2.6', description='Spawn y (m)'),
+        DeclareLaunchArgument('y', default_value='-2.54', description='Spawn y (m)'),
         DeclareLaunchArgument('yaw', default_value='1.5708', description='Spawn heading (rad)'),
         world,
         robot_state_publisher,

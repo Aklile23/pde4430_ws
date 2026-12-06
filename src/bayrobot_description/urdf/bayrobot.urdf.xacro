@@ -44,39 +44,52 @@
 
   <!-- Chassis centre height, measured from base_link (the wheel axle) -->
   <xacro:property name="chassis_z" value="${ground_clearance - wheel_radius + chassis_height / 2.0}"/>
+  <!-- Chassis (with the LiDAR and arms on it) sits this far behind the wheel axle.
+       The course PushBot has 0; the arms put the weight in front of the axle and
+       the robot tipped onto its nose, so the body moves back until the weight is
+       behind the axle and the rear caster carries it. -->
+  <xacro:property name="chassis_x" value="-0.07"/>
+
+  <!-- ===================== Front bumper (new) ===================== -->
+  <!-- A fixed plate across the front of the chassis, a little wider than the
+       wheels (which reach 0.195 m either side). The arms pivot on its outer
+       corners, so they can fold back along the sides outside the wheels. It is
+       also the flat face the large sphere is pushed with. -->
+  <xacro:property name="bumper_depth"  value="0.02"/>
+  <xacro:property name="bumper_width"  value="0.45"/>
+  <xacro:property name="bumper_height" value="0.10"/>
+  <xacro:property name="bumper_mass"   value="0.20"/>
 
   <!-- ===================== Flap arm parameters (new) ===================== -->
-  <!-- Each arm is a flat plate that turns about the vertical edge of a front
-       corner of the chassis. The joint axis is that edge and the plate's inner
-       corner sits on it, so there is no hinge part and no gap: at 0 deg the
-       plate continues the side wall straight forward, folded it lies flat
-       against the front face. Positive is outward (away from the centre line)
-       for BOTH arms, so one number means the same thing on each side.
-
-       The arm is exactly half the body width long, so when both arms fold
-       inward (-90 deg) they lie flat across the front face and their tips
-       meet in the middle: the front is closed and the robot fits the 0.5 m
-       start pad. That length is forced by the pad: a longer arm would have to
-       stick out past it or overlap the other arm.
+  <!-- Each arm is a flat plate on a vertical axis at an outer corner of the
+       bumper. 0 deg points straight ahead; positive is outward (away from the
+       centre line) for BOTH arms, so one number means the same thing on each
+       side.
 
        Useful angles (see Plan.md):
-         folded  -90 deg  flat across the front, tips meet, fits the start pad
-         open    +45 deg  V shape; the 0.6 m sphere rests on the plates and
-                          the chassis face, the plates stop it drifting sideways
-         closed    0 deg  plates parallel, 0.26 m apart, hold the 0.2 m objects -->
+         folded  180 deg  swung outward and back along the side, just outside
+                          the wheel: the robot fits the 0.5 m start pad
+         closed  -30 deg  tips about 0.13 m apart: a cage the 0.2 m sphere and
+                          cylinder cannot roll out of, with room for them inside
+         open    +45 deg  V with a mouth of about 0.8 m for the 0.6 m sphere,
+                          which is too big to cage
+
+       Going from folded to open or closed, each arm swings out through
+       sideways (about 1 m total width), so deploy on the start pad. -->
   <xacro:property name="arm_thickness" value="0.02"/>
   <xacro:property name="arm_height"    value="0.10"/>
-  <xacro:property name="arm_mass"      value="0.10"/>
-  <!-- Axis position in the chassis frame: the front corner edge -->
-  <xacro:property name="arm_hinge_x"       value="${chassis_length / 2.0}"/>
-  <xacro:property name="arm_hinge_y"       value="${chassis_width / 2.0}"/>
-  <!-- 2 mm short of the centre line so the folded tips touch without overlapping -->
-  <xacro:property name="arm_length"        value="${arm_hinge_y - 0.002}"/>
-  <!-- Arm plate centred on the chassis height: spans 0.03 to 0.13 m above the floor,
+  <xacro:property name="arm_mass"      value="0.20"/>
+  <xacro:property name="arm_length"    value="0.28"/>
+  <!-- Axis position in the chassis frame: the bumper's outer corners. 0.215 m
+       out puts the folded plate (0.205 to 0.225 m) 1 cm outside the wheel -->
+  <xacro:property name="arm_hinge_x"   value="${chassis_length / 2.0 + bumper_depth / 2.0}"/>
+  <xacro:property name="arm_hinge_y"   value="0.215"/>
+  <!-- Plates centred on the chassis height: 0.03 to 0.13 m above the floor,
        below the cylinder's centre of mass (0.20 m) so it slides rather than tips -->
-  <xacro:property name="arm_hinge_z"       value="0.0"/>
-  <xacro:property name="arm_lower_limit"   value="${-pi/2}"/>
-  <xacro:property name="arm_upper_limit"   value="${pi/3}"/>
+  <xacro:property name="arm_hinge_z"   value="0.0"/>
+  <xacro:property name="arm_lower_limit" value="${-35 * pi / 180}"/>
+  <xacro:property name="arm_upper_limit" value="${pi}"/>
+  <xacro:property name="arm_folded"      value="${pi}"/>
 
   <!-- ===================== Materials ===================== -->
   <material name="blue">  <color rgba="0.15 0.35 0.75 1.0"/></material>
@@ -113,7 +126,7 @@
   <joint name="chassis_joint" type="fixed">
     <parent link="base_link"/>
     <child link="chassis_link"/>
-    <origin xyz="0 0 ${chassis_z}" rpy="0 0 0"/>
+    <origin xyz="${chassis_x} 0 ${chassis_z}" rpy="0 0 0"/>
   </joint>
 
   <!-- ===================== Drive wheels ===================== -->
@@ -198,26 +211,44 @@
     <origin xyz="0.05 0 ${chassis_height / 2.0 + lidar_height / 2.0}" rpy="0 0 0"/>
   </joint>
 
+  <!-- ===================== Front bumper (new) ===================== -->
+  <link name="bumper_link">
+    <visual>
+      <geometry><box size="${bumper_depth} ${bumper_width} ${bumper_height}"/></geometry>
+      <material name="grey"/>
+    </visual>
+    <collision>
+      <geometry><box size="${bumper_depth} ${bumper_width} ${bumper_height}"/></geometry>
+    </collision>
+    <xacro:inertial_box mass="${bumper_mass}" x="${bumper_depth}" y="${bumper_width}" z="${bumper_height}">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_box>
+  </link>
+
+  <joint name="bumper_joint" type="fixed">
+    <parent link="chassis_link"/>
+    <child link="bumper_link"/>
+    <origin xyz="${chassis_length / 2.0 + bumper_depth / 2.0} 0 0" rpy="0 0 0"/>
+  </joint>
+
   <!-- ===================== Flap arms (new) ===================== -->
   <!-- side: "left" or "right"; reflect: +1 for left, -1 for right.
        The joint axis is +z on the left and -z on the right, so a positive
        angle swings either arm outward. -->
   <xacro:macro name="flap_arm" params="side reflect">
     <link name="${side}_arm_link">
-      <!-- The plate extends from the axis along the arm's local +x, offset half
-           a thickness outward so its inner face is the side-wall plane: it folds
-           flat onto the front face instead of into the body -->
+      <!-- The plate extends from the axis along the arm's local +x -->
       <visual>
-        <origin xyz="${arm_length / 2.0} ${reflect * arm_thickness / 2.0} 0" rpy="0 0 0"/>
+        <origin xyz="${arm_length / 2.0} 0 0" rpy="0 0 0"/>
         <geometry><box size="${arm_length} ${arm_thickness} ${arm_height}"/></geometry>
         <material name="red"/>
       </visual>
       <collision>
-        <origin xyz="${arm_length / 2.0} ${reflect * arm_thickness / 2.0} 0" rpy="0 0 0"/>
+        <origin xyz="${arm_length / 2.0} 0 0" rpy="0 0 0"/>
         <geometry><box size="${arm_length} ${arm_thickness} ${arm_height}"/></geometry>
       </collision>
       <xacro:inertial_box mass="${arm_mass}" x="${arm_length}" y="${arm_thickness}" z="${arm_height}">
-        <origin xyz="${arm_length / 2.0} ${reflect * arm_thickness / 2.0} 0" rpy="0 0 0"/>
+        <origin xyz="${arm_length / 2.0} 0 0" rpy="0 0 0"/>
       </xacro:inertial_box>
     </link>
 

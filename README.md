@@ -16,7 +16,7 @@ This folder is a ROS 2 Jazzy colcon workspace and the git repository that is sub
 
 ## The robot
 
-Version 1 is the course PushBot (box chassis, two drive wheels, rear caster, 360° LiDAR) with one addition: two flat arms at the front, each on a vertical hinge. Folded, the robot fits the 0.5 m start pad. Opened to a V they guide the 0.6 m sphere; closed they hold the 0.2 m sphere and the cylinder.
+Version 1 is the course PushBot (box chassis, two drive wheels, rear caster, 360° LiDAR) with two additions: a front bumper a little wider than the wheels, and two flat arms, 0.28 m long, that pivot on the bumper's outer corners. The robot spawns with the arms folded back along its sides (0.42 × 0.45 m, inside the 0.5 m start pad). Closed 30° inward they form a cage the 0.2 m sphere and the cylinder cannot roll out of. Opened 45° to a V they guide the 0.6 m sphere. The body sits 7 cm further back over the wheels than in the course model, so the extra weight at the front does not tip it onto its nose.
 
 The base chassis, wheels, LiDAR and the diff_drive_controller settings come from the course `pde4430-pushbot` materials, and the packages follow its layout (description, control, gazebo, tasks).
 

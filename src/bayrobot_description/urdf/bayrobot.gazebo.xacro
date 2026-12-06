@@ -37,23 +37,23 @@
     <!-- Flap arms: commanded by position (rad), report position and velocity -->
     <joint name="left_arm_joint">
       <command_interface name="position">
-        <param name="min">${-pi/2}</param>
-        <param name="max">${pi/3}</param>
+        <param name="min">${arm_lower_limit}</param>
+        <param name="max">${arm_upper_limit}</param>
       </command_interface>
       <state_interface name="position">
         <!-- Start folded so the robot fits the start pad -->
-        <param name="initial_value">${-pi/2}</param>
+        <param name="initial_value">${arm_folded}</param>
       </state_interface>
       <state_interface name="velocity"/>
     </joint>
 
     <joint name="right_arm_joint">
       <command_interface name="position">
-        <param name="min">${-pi/2}</param>
-        <param name="max">${pi/3}</param>
+        <param name="min">${arm_lower_limit}</param>
+        <param name="max">${arm_upper_limit}</param>
       </command_interface>
       <state_interface name="position">
-        <param name="initial_value">${-pi/2}</param>
+        <param name="initial_value">${arm_folded}</param>
       </state_interface>
       <state_interface name="velocity"/>
     </joint>

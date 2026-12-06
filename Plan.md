@@ -8,11 +8,12 @@ The robot has to move three objects into a loading bay: a large blue sphere, a s
 
 ## The robot, version 1
 
-I am keeping the course PushBot as it is: a box chassis, two driven wheels, one caster wheel at the back, and a laser scanner on top. The only thing I add is two flat arms at the front, one on each side, each on a hinge pin at a front corner so it can swing in and out.
+I am keeping the course PushBot as it is: a box chassis, two driven wheels, one caster wheel at the back, and a laser scanner on top. I add a flat bumper across the front, a little wider than the wheels, and two flat arms, one pivoting on each end of the bumper. At the start the arms are folded back along the sides of the robot so it fits the 0.5 m start square; the first thing it does is swing them forward. Because the arms add weight at the front, I moved the body a few centimetres back over the wheels so the robot does not tip onto its nose.
 
-- Each arm is half the body width long. Folded inward, the two lie flat across the front and their tips meet in the middle, so the robot fits the start square with a closed front.
-- Swung part-way out, the arms make a V in front of the robot. The large sphere is wider than the robot, so it cannot be gripped. Instead it sits in the V and the arms keep it centred while the robot pushes it.
-- Swung nearly closed, the arms hold the small sphere or the cylinder between them.
+The objects in this world roll forever once they are moving, so pushing is not enough: the moment the robot slows down, a pushed ball keeps going. The arms have to hold things.
+
+- Closed, the arms point slightly inward and their tips are closer together than the small sphere and the cylinder are wide. Either one sits in the cage in front of the robot and cannot roll out.
+- Opened, the arms make a V. The large sphere is too big to cage, so it sits in the V, which keeps it centred, and the robot pushes it slowly and steadily all the way to the back wall of the bay, which stops it.
 
 The arms touch the objects low down, below the cylinder's centre of mass, so the cylinder slides instead of falling over.
 
