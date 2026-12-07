@@ -12,7 +12,7 @@ This folder is a ROS 2 Jazzy colcon workspace and the git repository that is sub
 | `bayrobot_control` | ament_cmake | ros2_control configuration: differential drive and the arm position controller |
 | `bayrobot_gazebo` | ament_cmake | Gazebo launch, spawn on the start pad, ROS bridge |
 | `bayrobot_navigation` | ament_cmake | SLAM and Nav2 settings, launch files, the saved arena map and a Nav2 RViz view, adapted from the course `pushbot_navigation` |
-| `bayrobot_tasks` | ament_python | Python nodes: arm control now, object detection, pushing and the mission later |
+| `bayrobot_tasks` | ament_python | Python nodes: arm control and object detection now, pushing and the mission later |
 | `assessment_bay` | ament_cmake | The course arena package, committed as an unchanged copy of [sameerkishore/ros2_assessment_world](https://github.com/sameerkishore/ros2_assessment_world) so a clone builds on its own |
 
 ## The robot
@@ -79,6 +79,12 @@ ros2 launch bayrobot_navigation navigation.launch.py
 
 AMCL starts at the map origin, which is the spawn pose. In RViz, click "Nav2 Goal" and drag on the map to send a goal.
 
+Find the objects (with navigation running). The map has no objects in it, so scan points on free floor away from walls and pillars are objects; each group of points becomes one object on `/objects` (map frame, `position.z` is the radius: about 0.25 m for the large sphere, 0.10 m for the small ones) and a marker in RViz (blue large, orange small). An object hidden behind a pillar is missing until the robot can see it:
+
+```bash
+ros2 run bayrobot_tasks object_detector --ros-args -p use_sim_time:=true
+```
+
 View the URDF alone, with sliders for the arm joints:
 
 ```bash
@@ -100,8 +106,8 @@ ros2 topic echo /assessment/bay_status
 |---|---|
 | 1. Robot spawns on the pad and drives (already implemented in the assesment_bay repo) | done |
 | 2. Flap arms on a position controller | done |
-| 3. Push all three objects into the bay by teleop | next |
-| 4. SLAM map and Nav2 | map saved; Nav2 reaches goals in a scripted test, RViz check next |
-| 5. Object detector | |
+| 3. Push all three objects into the bay by teleop | small sphere and cylinder held and guided; large sphere on hold |
+| 4. SLAM map and Nav2 | done |
+| 5. Object detector | finds all three within 10 cm in fixed and random layouts (scripted test), RViz check next |
 | 6. Push routine | |
 | 7. Full autonomous mission (v1) | |
