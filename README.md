@@ -12,12 +12,12 @@ This folder is a ROS 2 Jazzy colcon workspace and the git repository that is sub
 | `bayrobot_control` | ament_cmake | ros2_control configuration: differential drive and the arm position controller |
 | `bayrobot_gazebo` | ament_cmake | Gazebo launch, spawn on the start pad, ROS bridge |
 | `bayrobot_navigation` | ament_cmake | SLAM and Nav2 settings, launch files, the saved arena map and a Nav2 RViz view, adapted from the course `pushbot_navigation` |
-| `bayrobot_tasks` | ament_python | Python nodes: arm control now, object detection, pushing and the mission later |
+| `bayrobot_tasks` | ament_python | Python nodes: arm control and object detection now, pushing and the mission later |
 | `assessment_bay` | ament_cmake | The course arena package, committed as an unchanged copy of [sameerkishore/ros2_assessment_world](https://github.com/sameerkishore/ros2_assessment_world) so a clone builds on its own |
 
 ## The robot
 
-Version 1 is the course PushBot (box chassis, two drive wheels, rear caster, 360° LiDAR) with two additions: a front bumper a little wider than the wheels, and two flat arms, 0.28 m long, that pivot on the bumper's outer corners. The robot spawns with the arms folded back along its sides (0.42 × 0.45 m, inside the 0.5 m start pad). Closed 30° inward they form a cage the 0.2 m sphere and the cylinder cannot roll out of. Opened 45° to a V they guide the 0.6 m sphere. The bumper and arms each have a lower and an upper plate with an open slot between them: the upper plate holds the big sphere at its middle so it cannot climb out, and the LiDAR scans through the slot. The body sits 9 cm further back over the wheels than in the course model, so the extra weight at the front does not tip it onto its nose.
+Version 1 is the course PushBot (box chassis, two drive wheels, rear caster, 360° LiDAR) with two additions: a front bumper a little wider than the wheels, and two arms that pivot on the bumper's outer corners. Each arm is 0.36 m long with a 0.15 m forearm on an elbow at its tip. The robot spawns with the arms folded back along its sides and the forearms folded in (0.42 × 0.45 m, inside the 0.5 m start pad). `closed` cages the 0.2 m sphere and the cylinder. `cage` wraps the 0.6 m sphere: the forearms reach across its front, so it is held without being squeezed and still rolls. The bumper and arms each have a lower and an upper plate with an open slot between them that the LiDAR scans through; the forearms are upper plate only. The body sits 14 cm further back over the wheels than in the course model, so the weight at the front does not tip it onto its nose.
 
 The base chassis, wheels, LiDAR and the diff_drive_controller settings come from the course `pde4430-pushbot` materials, and the packages follow its layout (description, control, gazebo, tasks).
 
@@ -52,7 +52,8 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true
 Move the arms:
 
 ```bash
-ros2 run bayrobot_tasks arms open      # or closed, folded, or two angles in degrees
+ros2 run bayrobot_tasks arms open      # or closed, folded, cage (large sphere)
+ros2 run bayrobot_tasks arms 20 20 45 45  # or angles in degrees: left arm, right arm[, left elbow, right elbow]
 ```
 
 Map the arena (SLAM), with the simulation started with `spawn_objects:=false`, then drive around by keyboard:
@@ -79,6 +80,12 @@ ros2 launch bayrobot_navigation navigation.launch.py
 
 AMCL starts at the map origin, which is the spawn pose. In RViz, click "Nav2 Goal" and drag on the map to send a goal.
 
+Find the objects (with navigation running). The map has no objects in it, so scan points on free floor away from walls and pillars are objects; each group of points becomes one object on `/objects` (map frame, `position.z` is the radius: about 0.25 m for the large sphere, 0.10 m for the small ones) and a marker in RViz (blue large, orange small). An object hidden behind a pillar is missing until the robot can see it:
+
+```bash
+ros2 run bayrobot_tasks object_detector --ros-args -p use_sim_time:=true
+```
+
 View the URDF alone, with sliders for the arm joints:
 
 ```bash
@@ -99,9 +106,9 @@ ros2 topic echo /assessment/bay_status
 | Milestone | State |
 |---|---|
 | 1. Robot spawns on the pad and drives (already implemented in the assesment_bay repo) | done |
-| 2. Flap arms on a position controller | done |
-| 3. Push all three objects into the bay by teleop | next |
-| 4. SLAM map and Nav2 | map saved; Nav2 reaches goals in a scripted test, RViz check next |
-| 5. Object detector | |
+| 2. Flap arms on a position controller | done; elbows and forearms added 8 Dec (cage for the large sphere) |
+| 3. Push all three objects into the bay by teleop | all three held through drives and turns in a scripted test; bay entry next |
+| 4. SLAM map and Nav2 | done |
+| 5. Object detector | finds all three within 10 cm in fixed and random layouts (scripted test), RViz check next |
 | 6. Push routine | |
 | 7. Full autonomous mission (v1) | |

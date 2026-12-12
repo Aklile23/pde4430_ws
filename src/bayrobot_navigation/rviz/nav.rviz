@@ -116,6 +116,18 @@ Visualization Manager:
         Reliability Policy: Reliable
       Color: 0; 120; 255
       Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Objects
+      Enabled: true
+      Topic:
+        Value: /objects_markers
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+      Namespaces:
+        objects: true
+      Value: true
     - Class: rviz_default_plugins/TF
       Name: TF
       Enabled: false
