@@ -64,7 +64,7 @@ def generate_launch_description():
 
     # Reads /robot_description and asks Gazebo to create the robot on the start pad,
     # facing the bay (+y). The world's start pad is centred at (0, -2.6); the folded
-    # robot's footprint centre is 8 cm behind base_footprint, so spawn 8 cm forward.
+    # robot's footprint centre is 13 cm behind base_footprint, so spawn 13 cm forward.
     spawn = Node(
         package='ros_gz_sim',
         executable='create',
@@ -136,7 +136,7 @@ def generate_launch_description():
                               description='Run Gazebo without its GUI window'),
         DeclareLaunchArgument('rviz', default_value='true', description='Start RViz'),
         DeclareLaunchArgument('x', default_value='0.0', description='Spawn x (m)'),
-        DeclareLaunchArgument('y', default_value='-2.52', description='Spawn y (m)'),
+        DeclareLaunchArgument('y', default_value='-2.47', description='Spawn y (m)'),
         DeclareLaunchArgument('yaw', default_value='1.5708', description='Spawn heading (rad)'),
         world,
         robot_state_publisher,

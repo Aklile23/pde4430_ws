@@ -17,7 +17,7 @@ This folder is a ROS 2 Jazzy colcon workspace and the git repository that is sub
 
 ## The robot
 
-Version 1 is the course PushBot (box chassis, two drive wheels, rear caster, 360° LiDAR) with two additions: a front bumper a little wider than the wheels, and two flat arms, 0.28 m long, that pivot on the bumper's outer corners. The robot spawns with the arms folded back along its sides (0.42 × 0.45 m, inside the 0.5 m start pad). Closed 30° inward they form a cage the 0.2 m sphere and the cylinder cannot roll out of. Opened 45° to a V they guide the 0.6 m sphere. The bumper and arms each have a lower and an upper plate with an open slot between them: the upper plate holds the big sphere at its middle so it cannot climb out, and the LiDAR scans through the slot. The body sits 9 cm further back over the wheels than in the course model, so the extra weight at the front does not tip it onto its nose.
+Version 1 is the course PushBot (box chassis, two drive wheels, rear caster, 360° LiDAR) with two additions: a front bumper a little wider than the wheels, and two arms that pivot on the bumper's outer corners. Each arm is 0.36 m long with a 0.15 m forearm on an elbow at its tip. The robot spawns with the arms folded back along its sides and the forearms folded in (0.42 × 0.45 m, inside the 0.5 m start pad). `closed` cages the 0.2 m sphere and the cylinder. `cage` wraps the 0.6 m sphere: the forearms reach across its front, so it is held without being squeezed and still rolls. The bumper and arms each have a lower and an upper plate with an open slot between them that the LiDAR scans through; the forearms are upper plate only. The body sits 14 cm further back over the wheels than in the course model, so the weight at the front does not tip it onto its nose.
 
 The base chassis, wheels, LiDAR and the diff_drive_controller settings come from the course `pde4430-pushbot` materials, and the packages follow its layout (description, control, gazebo, tasks).
 
@@ -52,7 +52,8 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true
 Move the arms:
 
 ```bash
-ros2 run bayrobot_tasks arms open      # or closed, folded, or two angles in degrees
+ros2 run bayrobot_tasks arms open      # or closed, folded, cage (large sphere)
+ros2 run bayrobot_tasks arms 20 20 45 45  # or angles in degrees: left arm, right arm[, left elbow, right elbow]
 ```
 
 Map the arena (SLAM), with the simulation started with `spawn_objects:=false`, then drive around by keyboard:
@@ -105,8 +106,8 @@ ros2 topic echo /assessment/bay_status
 | Milestone | State |
 |---|---|
 | 1. Robot spawns on the pad and drives (already implemented in the assesment_bay repo) | done |
-| 2. Flap arms on a position controller | done |
-| 3. Push all three objects into the bay by teleop | small sphere and cylinder held and guided; large sphere on hold |
+| 2. Flap arms on a position controller | done; elbows and forearms added 8 Dec (cage for the large sphere) |
+| 3. Push all three objects into the bay by teleop | all three held through drives and turns in a scripted test; bay entry next |
 | 4. SLAM map and Nav2 | done |
 | 5. Object detector | finds all three within 10 cm in fixed and random layouts (scripted test), RViz check next |
 | 6. Push routine | |

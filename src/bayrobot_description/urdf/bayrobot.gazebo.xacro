@@ -3,7 +3,7 @@
   Simulation extensions for BayRobot (Gazebo Harmonic + ros2_control).
 
   1. <ros2_control>: the joints ros2_control drives. The wheels take velocity
-     commands, the two arm joints take position commands.
+     commands, the two arm and two elbow joints take position commands.
   2. The gz_ros2_control plugin: runs the controller_manager inside Gazebo and
      loads bayrobot_control/config/bayrobot_controllers.yaml.
   3. The 2D LiDAR sensor, bridged to ROS by bayrobot_gazebo/config/bridge.yaml.
@@ -34,7 +34,7 @@
       <state_interface name="velocity"/>
     </joint>
 
-    <!-- Flap arms: commanded by position (rad), report position and velocity -->
+    <!-- Flap arms and their elbows: commanded by position (rad), report position and velocity -->
     <joint name="left_arm_joint">
       <command_interface name="position">
         <param name="min">${arm_lower_limit}</param>
@@ -54,6 +54,28 @@
       </command_interface>
       <state_interface name="position">
         <param name="initial_value">${arm_folded}</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+
+    <joint name="left_elbow_joint">
+      <command_interface name="position">
+        <param name="min">${elbow_lower_limit}</param>
+        <param name="max">${elbow_upper_limit}</param>
+      </command_interface>
+      <state_interface name="position">
+        <param name="initial_value">${elbow_folded}</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+
+    <joint name="right_elbow_joint">
+      <command_interface name="position">
+        <param name="min">${elbow_lower_limit}</param>
+        <param name="max">${elbow_upper_limit}</param>
+      </command_interface>
+      <state_interface name="position">
+        <param name="initial_value">${elbow_folded}</param>
       </state_interface>
       <state_interface name="velocity"/>
     </joint>

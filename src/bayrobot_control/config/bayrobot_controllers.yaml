@@ -19,7 +19,7 @@ controller_manager:
     diff_drive_controller:
       type: diff_drive_controller/DiffDriveController
 
-    # Sets the two flap arm angles from one Float64MultiArray on /arm_controller/commands
+    # Sets the arm and elbow angles from one Float64MultiArray on /arm_controller/commands
     arm_controller:
       type: position_controllers/JointGroupPositionController
 
@@ -62,7 +62,10 @@ diff_drive_controller:
 
 arm_controller:
   ros__parameters:
-    # Order matters: commands are [left, right]. Positive is outward on both sides.
+    # Order matters: commands are [left arm, right arm, left elbow, right elbow].
+    # Arms: positive is outward on both sides. Elbows: positive bends inward.
     joints:
       - left_arm_joint
       - right_arm_joint
+      - left_elbow_joint
+      - right_elbow_joint

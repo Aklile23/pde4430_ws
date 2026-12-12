@@ -47,8 +47,9 @@
   <!-- Chassis (with the LiDAR and arms on it) sits this far behind the wheel axle.
        The course PushBot has 0; the arms put the weight in front of the axle and
        the robot tipped onto its nose, so the body moves back until the weight is
-       behind the axle and the rear caster carries it. -->
-  <xacro:property name="chassis_x" value="-0.09"/>
+       behind the axle and the rear caster carries it. -0.14 keeps it 2-2.5 cm
+       behind with the 0.36 m arms and forearms deployed (1.9 cm when caging). -->
+  <xacro:property name="chassis_x" value="-0.14"/>
 
   <!-- ===================== Two tiers (new) ===================== -->
   <!-- The bumper and both arms are built the same way, like a door with a
@@ -95,25 +96,35 @@
   <xacro:property name="bumper_mass"   value="0.30"/>
 
   <!-- ===================== Flap arm parameters (new) ===================== -->
-  <!-- Each arm is a flat plate on a vertical axis at an outer corner of the
-       bumper. 0 deg points straight ahead; positive is outward (away from the
-       centre line) for BOTH arms, so one number means the same thing on each
-       side.
+  <!-- Each arm has two parts, like a finger: the arm (lower and upper plate) on a
+       vertical axis at an outer corner of the bumper, and a forearm (upper plate
+       only) on a vertical elbow at the arm's tip.
 
-       Useful angles (see Plan.md):
-         folded  180 deg  swung outward and back along the side, just outside
-                          the wheel: the robot fits the 0.5 m start pad
-         closed  -30 deg  tips about 0.13 m apart: a cage the 0.2 m sphere and
-                          cylinder cannot roll out of, with room for them inside
-         open    +45 deg  V with a mouth of about 0.8 m for the 0.6 m sphere,
-                          which is too big to cage
+       Arm angle: 0 deg points straight ahead; positive is outward (away from the
+       centre line) for BOTH arms, so one number means the same thing on each side.
+       Elbow angle: 0 deg is straight on from the arm; positive bends the forearm
+       inward (towards the ball when the arm points forward).
+
+       Useful poses, arm / elbow (bayrobot_tasks arms.py):
+         folded  180 / -90  arm back along the side just outside the wheel, forearm
+                            folded in across the top of the chassis: the robot fits
+                            the 0.5 m start pad
+         closed  -30 / -150 arm tips 7 cm apart: a cage for the 0.2 m sphere and the
+                            cylinder; forearms swung back out of their way
+         open     45 /  0   wide V to drive onto the large sphere
+         cage   23.5 / 55.5 wraps the large sphere: bumper behind, arms beside it,
+                            forearms across its front, about 5 mm clear all round,
+                            so it is held without being squeezed and still rolls
 
        Going from folded to open or closed, each arm swings out through
        sideways (about 1 m total width), so deploy on the start pad. -->
   <xacro:property name="arm_thickness" value="0.02"/>
   <xacro:property name="arm_height"    value="0.10"/>
-  <xacro:property name="arm_mass"      value="0.30"/>
-  <xacro:property name="arm_length"    value="0.28"/>
+  <xacro:property name="arm_mass"      value="0.50"/>
+  <!-- 0.36 m so the elbow lands just past the large sphere's widest point
+       (0.31 m ahead of the hinge, 0.30 m out); folded back it still ends 5 cm
+       short of the chassis rear (0.40 m) -->
+  <xacro:property name="arm_length"    value="0.36"/>
   <!-- Axis position in the chassis frame: the bumper's outer corners. 0.215 m
        out puts the folded plate (0.205 to 0.225 m) 1 cm outside the wheel -->
   <xacro:property name="arm_hinge_x"   value="${chassis_length / 2.0 + bumper_depth / 2.0}"/>
@@ -124,6 +135,15 @@
   <xacro:property name="arm_lower_limit" value="${-35 * pi / 180}"/>
   <xacro:property name="arm_upper_limit" value="${pi}"/>
   <xacro:property name="arm_folded"      value="${pi}"/>
+
+  <!-- Forearm: upper plate only (0.20-0.40 m). It only has to reach the large
+       sphere's middle, and with no lower plate or post nothing at the elbow
+       crosses the LiDAR scan at 0.15 m (it would be seen 0.5 m out and mapped) -->
+  <xacro:property name="forearm_length" value="0.15"/>
+  <xacro:property name="forearm_mass"   value="0.10"/>
+  <xacro:property name="elbow_lower_limit" value="${-155 * pi / 180}"/>
+  <xacro:property name="elbow_upper_limit" value="${95 * pi / 180}"/>
+  <xacro:property name="elbow_folded"      value="${-pi / 2}"/>
 
   <!-- ===================== Materials ===================== -->
   <material name="blue">  <color rgba="0.15 0.35 0.75 1.0"/></material>
@@ -284,11 +304,34 @@
       <child link="${side}_arm_link"/>
       <origin xyz="${arm_hinge_x} ${reflect * arm_hinge_y} ${arm_hinge_z}" rpy="0 0 0"/>
       <axis xyz="0 0 ${reflect}"/>
-      <limit lower="${arm_lower_limit}" upper="${arm_upper_limit}" effort="5.0" velocity="2.0"/>
+      <limit lower="${arm_lower_limit}" upper="${arm_upper_limit}" effort="50.0" velocity="2.0"/>
       <dynamics damping="0.1" friction="0.05"/>
     </joint>
 
     <gazebo reference="${side}_arm_link">
+      <mu1>0.8</mu1>
+      <mu2>0.8</mu2>
+    </gazebo>
+
+    <link name="${side}_forearm_link">
+      <xacro:solid_box xyz="${forearm_length / 2.0} 0 0" size="${forearm_length} ${arm_thickness} ${upper_h}" material="red"/>
+      <xacro:inertial_box mass="${forearm_mass}" x="${forearm_length}" y="${arm_thickness}" z="${upper_h}">
+        <origin xyz="${forearm_length / 2.0} 0 0" rpy="0 0 0"/>
+      </xacro:inertial_box>
+    </link>
+
+    <!-- Axis -z on the left and +z on the right (opposite to the arm), so a
+         positive angle bends either forearm inward -->
+    <joint name="${side}_elbow_joint" type="revolute">
+      <parent link="${side}_arm_link"/>
+      <child link="${side}_forearm_link"/>
+      <origin xyz="${arm_length} 0 ${upper_mid}" rpy="0 0 0"/>
+      <axis xyz="0 0 ${-reflect}"/>
+      <limit lower="${elbow_lower_limit}" upper="${elbow_upper_limit}" effort="20.0" velocity="2.0"/>
+      <dynamics damping="0.1" friction="0.05"/>
+    </joint>
+
+    <gazebo reference="${side}_forearm_link">
       <mu1>0.8</mu1>
       <mu2>0.8</mu2>
     </gazebo>
