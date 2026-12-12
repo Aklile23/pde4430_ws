@@ -1,18 +1,19 @@
 <?xml version="1.0"?>
 <!--
-  BayRobot, version 1: the PDE4430 PushBot base with two flap arms.
+  BayRobot, version 2: the PDE4430 PushBot base with a fixed V-shaped nose.
 
   The base (chassis, two drive wheels, rear caster, 2D LiDAR) is the course
-  PushBot, kept as it is. The only addition is the two arms at the front, each
-  a flat plate on a vertical revolute joint, so they can fold flat for the
-  start pad, open into a V to guide the large sphere, or close to hold the
-  small sphere and the cylinder.
+  PushBot with a shorter chassis. At the front, two fixed plates form a V that
+  opens forward: the apex pushes, the two sides guide. A round object sits in
+  the V touching both plates, so it is held left and right and centred, whatever
+  its size (large sphere, small sphere, upright cylinder). Nothing moves, so the
+  contact is as firm as the body; version 1's jointed arms let the large sphere
+  sink into them (tested 12 Dec). Everything fits the 0.5 m x 0.5 m spawn limit.
 
   Frames (REP 103 / REP 105: x forward, y left, z up):
     base_footprint  - on the ground, directly below the wheel axle centre
     base_link       - at the wheel axle height
-    chassis_link, left/right_wheel_link, caster_link, lidar_link
-    left/right_arm_link - the flap arms, hinged at the front corners
+    chassis_link, left/right_wheel_link, caster_link, lidar_link, nose_link
 
   Units: metres, kilograms, radians.
 -->
@@ -20,8 +21,9 @@
 
   <xacro:include filename="$(find bayrobot_description)/urdf/inertial_macros.xacro"/>
 
-  <!-- ===================== Base parameters (PushBot, unchanged) ===================== -->
-  <xacro:property name="chassis_length" value="0.40"/>
+  <!-- ===================== Base parameters ===================== -->
+  <!-- 0.34 m long (the course PushBot is 0.40) to leave room for the nose -->
+  <xacro:property name="chassis_length" value="0.34"/>
   <xacro:property name="chassis_width"  value="0.30"/>
   <xacro:property name="chassis_height" value="0.10"/>
   <xacro:property name="chassis_mass"   value="3.0"/>
@@ -33,10 +35,16 @@
   <!-- Distance between the wheel centres (left to right). Must match controllers.yaml -->
   <xacro:property name="wheel_separation" value="${chassis_width + wheel_width + 0.01}"/>
 
-  <!-- Sized so the caster touches the ground at the same level as the wheels -->
+  <!-- Chassis centre behind the wheel axle. The nose sits in front of the axle
+       and the chassis behind it, so the weight stays behind the axle (about
+       16 cm) and the rear caster carries part of it: no tipping onto the nose -->
+  <xacro:property name="chassis_x" value="-0.21"/>
+
+  <!-- Sized so the caster touches the ground at the same level as the wheels;
+       placed near the rear of the chassis -->
   <xacro:property name="caster_radius" value="${wheel_radius - ground_clearance}"/>
   <xacro:property name="caster_mass"   value="0.1"/>
-  <xacro:property name="caster_x"      value="${-chassis_length / 2.0 + caster_radius + 0.02}"/>
+  <xacro:property name="caster_x"      value="${chassis_x - chassis_length / 2.0 + caster_radius + 0.02}"/>
 
   <xacro:property name="lidar_radius" value="0.04"/>
   <xacro:property name="lidar_height" value="0.04"/>
@@ -44,25 +52,17 @@
 
   <!-- Chassis centre height, measured from base_link (the wheel axle) -->
   <xacro:property name="chassis_z" value="${ground_clearance - wheel_radius + chassis_height / 2.0}"/>
-  <!-- Chassis (with the LiDAR and arms on it) sits this far behind the wheel axle.
-       The course PushBot has 0; the arms put the weight in front of the axle and
-       the robot tipped onto its nose, so the body moves back until the weight is
-       behind the axle and the rear caster carries it. -0.14 keeps it 2-2.5 cm
-       behind with the 0.36 m arms and forearms deployed (1.9 cm when caging). -->
-  <xacro:property name="chassis_x" value="-0.14"/>
 
-  <!-- ===================== Two tiers (new) ===================== -->
-  <!-- The bumper and both arms are built the same way, like a door with a
-       letterbox: a lower plate (0.03-0.13 m above the floor, the small sphere and
-       the cylinder), an open slot (0.13-0.20 m) that the LiDAR's scan at 0.15 m
-       looks through, and an upper plate (0.20-0.40 m) that touches the 0.6 m
-       sphere at its middle (0.30 m), so it is pushed level instead of lifted.
-       A post at the end joins the two plates into one rigid part. -->
+  <!-- ===================== Two tiers ===================== -->
+  <!-- The nose is built like a door with a letterbox: a lower plate (0.03-0.13 m
+       above the floor, the small sphere and the cylinder), an open slot
+       (0.13-0.20 m) that the LiDAR's scan at 0.15 m looks through, and an upper
+       plate (0.20-0.40 m) that touches the 0.6 m sphere at its middle (0.30 m),
+       so it is pushed level instead of lifted. -->
   <xacro:property name="body_mid_z"        value="${ground_clearance + chassis_height / 2.0}"/>
   <xacro:property name="upper_tier_bottom" value="0.20"/>
   <xacro:property name="upper_tier_top"    value="0.40"/>
-  <!-- The same heights measured from the chassis centre, which is where the
-       bumper and arm links sit -->
+  <!-- The same heights measured from the chassis centre, where the nose link sits -->
   <xacro:property name="upper_h"   value="${upper_tier_top - upper_tier_bottom}"/>
   <xacro:property name="upper_mid" value="${(upper_tier_top + upper_tier_bottom) / 2.0 - body_mid_z}"/>
   <xacro:property name="post_h"    value="${upper_tier_bottom - ground_clearance - chassis_height}"/>
@@ -72,78 +72,33 @@
   <xacro:property name="tiers_mass_z" value="${upper_h * upper_mid / (chassis_height + upper_h)}"/>
   <xacro:property name="tiers_h"      value="${upper_mid + upper_h / 2.0 + chassis_height / 2.0}"/>
 
+  <!-- ===================== V nose ===================== -->
+  <!-- Apex at the middle of the chassis front; each plate runs forward and out to
+       a corner nose_depth ahead and nose_half_width to the side (plate centre
+       lines). 0.15 x 0.24 puts the plates about 58 deg from straight ahead and
+       keeps the whole robot inside 0.50 m x 0.50 m (front edge 0.118 m ahead of
+       the axle, rear 0.38 m behind). Contacts: large sphere about 0.16 m either
+       side of the centre line, small sphere and cylinder about 0.05 m. -->
+  <xacro:property name="nose_depth"      value="0.0"/>  <!-- TEMP aim-and-shoot test: flat front; was 0.15 -->
+  <xacro:property name="nose_half_width" value="0.24"/>
+  <xacro:property name="nose_thickness"  value="0.02"/>
+  <xacro:property name="nose_mass"       value="0.40"/>
+  <xacro:property name="nose_mu"         value="0.8"/>
+  <xacro:property name="nose_plate_len"  value="${sqrt(nose_depth**2 + nose_half_width**2)}"/>
+  <xacro:property name="nose_plate_yaw"  value="${atan2(nose_half_width, nose_depth)}"/>
+
   <!-- One box with matching visual and collision -->
-  <xacro:macro name="solid_box" params="xyz size material">
+  <xacro:macro name="solid_box" params="xyz size material rpy:='0 0 0'">
     <visual>
-      <origin xyz="${xyz}" rpy="0 0 0"/>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
       <geometry><box size="${size}"/></geometry>
       <material name="${material}"/>
     </visual>
     <collision>
-      <origin xyz="${xyz}" rpy="0 0 0"/>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
       <geometry><box size="${size}"/></geometry>
     </collision>
   </xacro:macro>
-
-  <!-- ===================== Front bumper (new) ===================== -->
-  <!-- A fixed plate across the front of the chassis, a little wider than the
-       wheels (which reach 0.195 m either side). The arms pivot on its outer
-       corners, so they can fold back along the sides outside the wheels. It is
-       also the flat face the large sphere is pushed with. -->
-  <xacro:property name="bumper_depth"  value="0.02"/>
-  <xacro:property name="bumper_width"  value="0.45"/>
-  <xacro:property name="bumper_height" value="0.10"/>
-  <xacro:property name="bumper_mass"   value="0.30"/>
-
-  <!-- ===================== Flap arm parameters (new) ===================== -->
-  <!-- Each arm has two parts, like a finger: the arm (lower and upper plate) on a
-       vertical axis at an outer corner of the bumper, and a forearm (upper plate
-       only) on a vertical elbow at the arm's tip.
-
-       Arm angle: 0 deg points straight ahead; positive is outward (away from the
-       centre line) for BOTH arms, so one number means the same thing on each side.
-       Elbow angle: 0 deg is straight on from the arm; positive bends the forearm
-       inward (towards the ball when the arm points forward).
-
-       Useful poses, arm / elbow (bayrobot_tasks arms.py):
-         folded  180 / -90  arm back along the side just outside the wheel, forearm
-                            folded in across the top of the chassis: the robot fits
-                            the 0.5 m start pad
-         closed  -30 / -150 arm tips 7 cm apart: a cage for the 0.2 m sphere and the
-                            cylinder; forearms swung back out of their way
-         open     45 /  0   wide V to drive onto the large sphere
-         cage   23.5 / 55.5 wraps the large sphere: bumper behind, arms beside it,
-                            forearms across its front, about 5 mm clear all round,
-                            so it is held without being squeezed and still rolls
-
-       Going from folded to open or closed, each arm swings out through
-       sideways (about 1 m total width), so deploy on the start pad. -->
-  <xacro:property name="arm_thickness" value="0.02"/>
-  <xacro:property name="arm_height"    value="0.10"/>
-  <xacro:property name="arm_mass"      value="0.50"/>
-  <!-- 0.36 m so the elbow lands just past the large sphere's widest point
-       (0.31 m ahead of the hinge, 0.30 m out); folded back it still ends 5 cm
-       short of the chassis rear (0.40 m) -->
-  <xacro:property name="arm_length"    value="0.36"/>
-  <!-- Axis position in the chassis frame: the bumper's outer corners. 0.215 m
-       out puts the folded plate (0.205 to 0.225 m) 1 cm outside the wheel -->
-  <xacro:property name="arm_hinge_x"   value="${chassis_length / 2.0 + bumper_depth / 2.0}"/>
-  <xacro:property name="arm_hinge_y"   value="0.215"/>
-  <!-- Lower plate centred on the chassis height (0.03 to 0.13 m above the floor);
-       the upper plate is set in the two-tier block above -->
-  <xacro:property name="arm_hinge_z"   value="0.0"/>
-  <xacro:property name="arm_lower_limit" value="${-35 * pi / 180}"/>
-  <xacro:property name="arm_upper_limit" value="${pi}"/>
-  <xacro:property name="arm_folded"      value="${pi}"/>
-
-  <!-- Forearm: upper plate only (0.20-0.40 m). It only has to reach the large
-       sphere's middle, and with no lower plate or post nothing at the elbow
-       crosses the LiDAR scan at 0.15 m (it would be seen 0.5 m out and mapped) -->
-  <xacro:property name="forearm_length" value="0.15"/>
-  <xacro:property name="forearm_mass"   value="0.10"/>
-  <xacro:property name="elbow_lower_limit" value="${-155 * pi / 180}"/>
-  <xacro:property name="elbow_upper_limit" value="${95 * pi / 180}"/>
-  <xacro:property name="elbow_folded"      value="${-pi / 2}"/>
 
   <!-- ===================== Materials ===================== -->
   <material name="blue">  <color rgba="0.15 0.35 0.75 1.0"/></material>
@@ -265,80 +220,40 @@
     <origin xyz="0.05 0 ${chassis_height / 2.0 + lidar_height / 2.0}" rpy="0 0 0"/>
   </joint>
 
-  <!-- ===================== Front bumper (new) ===================== -->
-  <link name="bumper_link">
-    <!-- Lower plate, upper plate, and a post at each end joining them -->
-    <xacro:solid_box xyz="0 0 0" size="${bumper_depth} ${bumper_width} ${bumper_height}" material="grey"/>
-    <xacro:solid_box xyz="0 0 ${upper_mid}" size="${bumper_depth} ${bumper_width} ${upper_h}" material="grey"/>
-    <xacro:solid_box xyz="0 ${bumper_width / 2.0 - bumper_depth / 2.0} ${post_mid}" size="${bumper_depth} ${bumper_depth} ${post_h}" material="grey"/>
-    <xacro:solid_box xyz="0 ${-bumper_width / 2.0 + bumper_depth / 2.0} ${post_mid}" size="${bumper_depth} ${bumper_depth} ${post_h}" material="grey"/>
-    <xacro:inertial_box mass="${bumper_mass}" x="${bumper_depth}" y="${bumper_width}" z="${tiers_h}">
-      <origin xyz="0 0 ${tiers_mass_z}" rpy="0 0 0"/>
+  <!-- ===================== V nose ===================== -->
+  <!-- side: "left" or "right"; reflect: +1 for left, -1 for right.
+       Lower and upper plate along the line from the apex to that side's corner -->
+  <xacro:macro name="nose_plates" params="reflect">
+    <xacro:property name="cx" value="${nose_depth / 2.0}"/>
+    <xacro:property name="cy" value="${reflect * nose_half_width / 2.0}"/>
+    <xacro:solid_box xyz="${cx} ${cy} 0" rpy="0 0 ${reflect * nose_plate_yaw}"
+                     size="${nose_plate_len} ${nose_thickness} ${chassis_height}" material="grey"/>
+    <xacro:solid_box xyz="${cx} ${cy} ${upper_mid}" rpy="0 0 ${reflect * nose_plate_yaw}"
+                     size="${nose_plate_len} ${nose_thickness} ${upper_h}" material="grey"/>
+  </xacro:macro>
+
+  <link name="nose_link">
+    <xacro:nose_plates reflect="1"/>
+    <xacro:nose_plates reflect="-1"/>
+    <!-- One post at the apex joins the plates. It is 0.12 m from the LiDAR, inside
+         its 0.3 m minimum range, so the scan never sees it (posts at the outer
+         corners would be seen and drawn into the map along the robot's path) -->
+    <xacro:solid_box xyz="0 0 ${post_mid}" size="${nose_thickness} ${nose_thickness} ${post_h}" material="grey"/>
+    <xacro:inertial_box mass="${nose_mass}" x="${nose_depth}" y="${2 * nose_half_width}" z="${tiers_h}">
+      <origin xyz="${nose_depth / 2.0} 0 ${tiers_mass_z}" rpy="0 0 0"/>
     </xacro:inertial_box>
   </link>
 
-  <joint name="bumper_joint" type="fixed">
+  <joint name="nose_joint" type="fixed">
     <parent link="chassis_link"/>
-    <child link="bumper_link"/>
-    <origin xyz="${chassis_length / 2.0 + bumper_depth / 2.0} 0 0" rpy="0 0 0"/>
+    <child link="nose_link"/>
+    <origin xyz="${chassis_length / 2.0} 0 0" rpy="0 0 0"/>
   </joint>
 
-  <!-- ===================== Flap arms (new) ===================== -->
-  <!-- side: "left" or "right"; reflect: +1 for left, -1 for right.
-       The joint axis is +z on the left and -z on the right, so a positive
-       angle swings either arm outward. -->
-  <xacro:macro name="flap_arm" params="side reflect">
-    <link name="${side}_arm_link">
-      <!-- The plates extend from the axis along the arm's local +x: lower plate,
-           upper plate, and a post at the axis joining them -->
-      <xacro:solid_box xyz="${arm_length / 2.0} 0 0" size="${arm_length} ${arm_thickness} ${arm_height}" material="red"/>
-      <xacro:solid_box xyz="${arm_length / 2.0} 0 ${upper_mid}" size="${arm_length} ${arm_thickness} ${upper_h}" material="red"/>
-      <xacro:solid_box xyz="${arm_thickness / 2.0} 0 ${post_mid}" size="${arm_thickness} ${arm_thickness} ${post_h}" material="red"/>
-      <xacro:inertial_box mass="${arm_mass}" x="${arm_length}" y="${arm_thickness}" z="${tiers_h}">
-        <origin xyz="${arm_length / 2.0} 0 ${tiers_mass_z}" rpy="0 0 0"/>
-      </xacro:inertial_box>
-    </link>
-
-    <joint name="${side}_arm_joint" type="revolute">
-      <parent link="chassis_link"/>
-      <child link="${side}_arm_link"/>
-      <origin xyz="${arm_hinge_x} ${reflect * arm_hinge_y} ${arm_hinge_z}" rpy="0 0 0"/>
-      <axis xyz="0 0 ${reflect}"/>
-      <limit lower="${arm_lower_limit}" upper="${arm_upper_limit}" effort="50.0" velocity="2.0"/>
-      <dynamics damping="0.1" friction="0.05"/>
-    </joint>
-
-    <gazebo reference="${side}_arm_link">
-      <mu1>0.8</mu1>
-      <mu2>0.8</mu2>
-    </gazebo>
-
-    <link name="${side}_forearm_link">
-      <xacro:solid_box xyz="${forearm_length / 2.0} 0 0" size="${forearm_length} ${arm_thickness} ${upper_h}" material="red"/>
-      <xacro:inertial_box mass="${forearm_mass}" x="${forearm_length}" y="${arm_thickness}" z="${upper_h}">
-        <origin xyz="${forearm_length / 2.0} 0 0" rpy="0 0 0"/>
-      </xacro:inertial_box>
-    </link>
-
-    <!-- Axis -z on the left and +z on the right (opposite to the arm), so a
-         positive angle bends either forearm inward -->
-    <joint name="${side}_elbow_joint" type="revolute">
-      <parent link="${side}_arm_link"/>
-      <child link="${side}_forearm_link"/>
-      <origin xyz="${arm_length} 0 ${upper_mid}" rpy="0 0 0"/>
-      <axis xyz="0 0 ${-reflect}"/>
-      <limit lower="${elbow_lower_limit}" upper="${elbow_upper_limit}" effort="20.0" velocity="2.0"/>
-      <dynamics damping="0.1" friction="0.05"/>
-    </joint>
-
-    <gazebo reference="${side}_forearm_link">
-      <mu1>0.8</mu1>
-      <mu2>0.8</mu2>
-    </gazebo>
-  </xacro:macro>
-
-  <xacro:flap_arm side="left"  reflect="1"/>
-  <xacro:flap_arm side="right" reflect="-1"/>
+  <gazebo reference="nose_link">
+    <mu1>${nose_mu}</mu1>
+    <mu2>${nose_mu}</mu2>
+  </gazebo>
 
   <!-- Simulation parts: ros2_control hardware, Gazebo plugin, LiDAR sensor -->
   <xacro:include filename="$(find bayrobot_description)/urdf/bayrobot.gazebo.xacro"/>

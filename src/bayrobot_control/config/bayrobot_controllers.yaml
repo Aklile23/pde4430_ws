@@ -11,17 +11,13 @@ controller_manager:
   ros__parameters:
     update_rate: 100  # Hz
 
-    # Publishes /joint_states from every state interface (wheels and arms)
+    # Publishes /joint_states from every state interface (the wheels)
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
 
     # Turns velocity commands into wheel speeds and integrates odometry
     diff_drive_controller:
       type: diff_drive_controller/DiffDriveController
-
-    # Sets the arm and elbow angles from one Float64MultiArray on /arm_controller/commands
-    arm_controller:
-      type: position_controllers/JointGroupPositionController
 
 
 diff_drive_controller:
@@ -58,14 +54,3 @@ diff_drive_controller:
     angular.z.has_acceleration_limits: true
     angular.z.max_acceleration: 3.0
     angular.z.min_acceleration: -3.0
-
-
-arm_controller:
-  ros__parameters:
-    # Order matters: commands are [left arm, right arm, left elbow, right elbow].
-    # Arms: positive is outward on both sides. Elbows: positive bends inward.
-    joints:
-      - left_arm_joint
-      - right_arm_joint
-      - left_elbow_joint
-      - right_elbow_joint

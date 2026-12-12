@@ -1,7 +1,7 @@
 # Nav2 parameters for BayRobot (ROS 2 Jazzy, Nav2 1.3).
 #
 # Copied from the course pde4430-pushbot pushbot_navigation/config/nav2_params.yaml.
-# Changed for BayRobot: the footprint (arms closed, see below) and AMCL's
+# Changed for BayRobot: the footprint (see below) and AMCL's
 # laser_min_range (0.3 m, matching the LiDAR).
 #
 # The course file is based on nav2_bringup/params/nav2_params.yaml, with these changes:
@@ -185,10 +185,9 @@ local_costmap:
       width: 3
       height: 3
       resolution: 0.05
-      # Robot outline (m) in base_footprint with the arms closed (-30 deg), the
-      # pose the robot drives in: tips 0.37 m ahead, body 0.29 m behind,
-      # bumper 0.225 m either side.
-      footprint: "[[0.39, 0.225], [0.39, -0.225], [-0.34, -0.225], [-0.34, 0.225]]"
+      # Robot outline (m) in base_footprint: V nose 0.12 m ahead, chassis rear
+      # 0.38 m behind, nose corners 0.25 m either side (the 0.5 m spawn square).
+      footprint: "[[0.12, 0.25], [0.12, -0.25], [-0.38, -0.25], [-0.38, 0.25]]"
       plugins: ["obstacle_layer", "inflation_layer"]
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
@@ -219,7 +218,7 @@ global_costmap:
       robot_base_frame: base_footprint
       resolution: 0.05
       track_unknown_space: true
-      footprint: "[[0.39, 0.225], [0.39, -0.225], [-0.34, -0.225], [-0.34, 0.225]]"   # arms closed, as in local_costmap
+      footprint: "[[0.12, 0.25], [0.12, -0.25], [-0.38, -0.25], [-0.38, 0.25]]"   # as in local_costmap
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       # The saved map
       static_layer:

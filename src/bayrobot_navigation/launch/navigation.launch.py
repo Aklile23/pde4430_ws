@@ -2,10 +2,8 @@
 
 Copied from the course pde4430-pushbot pushbot_navigation/launch/navigation.launch.py.
 
-Start the simulation first, without its own RViz, and close the arms (Nav2's
-footprint assumes them closed):
+Start the simulation first, without its own RViz:
     ros2 launch bayrobot_gazebo sim.launch.py rviz:=false
-    ros2 run bayrobot_tasks arms closed
 Then in another terminal:
     ros2 launch bayrobot_navigation navigation.launch.py        # maps/assessment_bay.yaml
 

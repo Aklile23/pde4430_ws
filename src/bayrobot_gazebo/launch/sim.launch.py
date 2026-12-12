@@ -11,10 +11,7 @@ ros2_control controllers and bridge the clock and LiDAR to ROS 2.
 Then drive it from a second terminal (the controller expects TwistStamped):
     ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true
 
-and move the arms:
-    ros2 run bayrobot_tasks arms open      # or closed, folded, or <left_deg> <right_deg>
-
-The robot spawns with the arms folded back so it fits the start pad.
+The robot fits the 0.5 m start pad as it is: nothing folds.
 """
 import os
 
@@ -63,7 +60,7 @@ def generate_launch_description():
     )
 
     # Reads /robot_description and asks Gazebo to create the robot on the start pad,
-    # facing the bay (+y). The world's start pad is centred at (0, -2.6); the folded
+    # facing the bay (+y). The world's start pad is centred at (0, -2.6); the
     # robot's footprint centre is 13 cm behind base_footprint, so spawn 13 cm forward.
     spawn = Node(
         package='ros_gz_sim',
@@ -94,17 +91,10 @@ def generate_launch_description():
         output='screen',
     )
 
-    arm_controller = Node(
-        package='controller_manager',
-        executable='spawner',
-        arguments=['arm_controller'],
-        output='screen',
-    )
-
     start_controllers = RegisterEventHandler(
         OnProcessExit(
             target_action=spawn,
-            on_exit=[joint_state_broadcaster, diff_drive_controller, arm_controller],
+            on_exit=[joint_state_broadcaster, diff_drive_controller],
         )
     )
 
