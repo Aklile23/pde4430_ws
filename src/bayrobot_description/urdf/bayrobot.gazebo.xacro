@@ -66,7 +66,7 @@
         </scan>
         <range>
           <!-- 0.3 m, not the course 0.12 m: anything of the robot's own that
-               crosses the scan (the nose's apex post, 0.12 m away) must stay
+               crosses the scan (the front plate's middle post, 0.23 m away) must stay
                invisible, and slam_toolbox has no minimum range setting of its
                own, so it would draw it into the map along the robot's path -->
           <min>0.3</min>

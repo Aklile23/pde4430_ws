@@ -1,19 +1,24 @@
 <?xml version="1.0"?>
 <!--
-  BayRobot, version 2: the PDE4430 PushBot base with a fixed V-shaped nose.
+  BayRobot, version 2: the PDE4430 PushBot base with a flat front plate.
 
   The base (chassis, two drive wheels, rear caster, 2D LiDAR) is the course
-  PushBot with a shorter chassis. At the front, two fixed plates form a V that
-  opens forward: the apex pushes, the two sides guide. A round object sits in
-  the V touching both plates, so it is held left and right and centred, whatever
-  its size (large sphere, small sphere, upright cylinder). Nothing moves, so the
-  contact is as firm as the body; version 1's jointed arms let the large sphere
-  sink into them (tested 12 Dec). Everything fits the 0.5 m x 0.5 m spawn limit.
+  PushBot. At the front, a fixed flat plate wider than the wheels pushes the
+  objects. It aims rather than carries: a round object pushed by a flat face
+  goes straight along the robot's heading wherever it touches the face, so the
+  robot lines up behind an object facing the bay and pushes straight (tested
+  13 Dec: all three objects scored from 0-50 deg off the bay's centre line, up
+  to 3 m out). Parked square-on, the same face also stops a rolling ball dead.
+  Nothing moves, and everything fits the 0.5 m x 0.5 m spawn limit.
+
+  Version 1 had jointed flap arms (git history, 4ddc6fd): the large sphere sank
+  into them and slipped out on turns, and no fixed shape inside 0.5 m can hold
+  a 0.6 m ball on a turn, because its widest point is beyond the robot's front.
 
   Frames (REP 103 / REP 105: x forward, y left, z up):
     base_footprint  - on the ground, directly below the wheel axle centre
     base_link       - at the wheel axle height
-    chassis_link, left/right_wheel_link, caster_link, lidar_link, nose_link
+    chassis_link, left/right_wheel_link, caster_link, lidar_link, bumper_link
 
   Units: metres, kilograms, radians.
 -->
@@ -22,8 +27,7 @@
   <xacro:include filename="$(find bayrobot_description)/urdf/inertial_macros.xacro"/>
 
   <!-- ===================== Base parameters ===================== -->
-  <!-- 0.34 m long (the course PushBot is 0.40) to leave room for the nose -->
-  <xacro:property name="chassis_length" value="0.34"/>
+  <xacro:property name="chassis_length" value="0.40"/>
   <xacro:property name="chassis_width"  value="0.30"/>
   <xacro:property name="chassis_height" value="0.10"/>
   <xacro:property name="chassis_mass"   value="3.0"/>
@@ -35,10 +39,10 @@
   <!-- Distance between the wheel centres (left to right). Must match controllers.yaml -->
   <xacro:property name="wheel_separation" value="${chassis_width + wheel_width + 0.01}"/>
 
-  <!-- Chassis centre behind the wheel axle. The nose sits in front of the axle
-       and the chassis behind it, so the weight stays behind the axle (about
-       16 cm) and the rear caster carries part of it: no tipping onto the nose -->
-  <xacro:property name="chassis_x" value="-0.21"/>
+  <!-- Chassis centre behind the wheel axle (the course PushBot has 0), leaving
+       room for the front plate ahead of the wheels inside 0.5 m. The weight
+       stays about 13 cm behind the axle, so the rear caster carries part of it -->
+  <xacro:property name="chassis_x" value="-0.18"/>
 
   <!-- Sized so the caster touches the ground at the same level as the wheels;
        placed near the rear of the chassis -->
@@ -54,7 +58,7 @@
   <xacro:property name="chassis_z" value="${ground_clearance - wheel_radius + chassis_height / 2.0}"/>
 
   <!-- ===================== Two tiers ===================== -->
-  <!-- The nose is built like a door with a letterbox: a lower plate (0.03-0.13 m
+  <!-- The front plate is built like a door with a letterbox: a lower plate (0.03-0.13 m
        above the floor, the small sphere and the cylinder), an open slot
        (0.13-0.20 m) that the LiDAR's scan at 0.15 m looks through, and an upper
        plate (0.20-0.40 m) that touches the 0.6 m sphere at its middle (0.30 m),
@@ -62,7 +66,7 @@
   <xacro:property name="body_mid_z"        value="${ground_clearance + chassis_height / 2.0}"/>
   <xacro:property name="upper_tier_bottom" value="0.20"/>
   <xacro:property name="upper_tier_top"    value="0.40"/>
-  <!-- The same heights measured from the chassis centre, where the nose link sits -->
+  <!-- The same heights measured from the chassis centre, where the bumper link sits -->
   <xacro:property name="upper_h"   value="${upper_tier_top - upper_tier_bottom}"/>
   <xacro:property name="upper_mid" value="${(upper_tier_top + upper_tier_bottom) / 2.0 - body_mid_z}"/>
   <xacro:property name="post_h"    value="${upper_tier_bottom - ground_clearance - chassis_height}"/>
@@ -72,30 +76,31 @@
   <xacro:property name="tiers_mass_z" value="${upper_h * upper_mid / (chassis_height + upper_h)}"/>
   <xacro:property name="tiers_h"      value="${upper_mid + upper_h / 2.0 + chassis_height / 2.0}"/>
 
-  <!-- ===================== V nose ===================== -->
-  <!-- Apex at the middle of the chassis front; each plate runs forward and out to
-       a corner nose_depth ahead and nose_half_width to the side (plate centre
-       lines). 0.15 x 0.24 puts the plates about 58 deg from straight ahead and
-       keeps the whole robot inside 0.50 m x 0.50 m (front edge 0.118 m ahead of
-       the axle, rear 0.38 m behind). Contacts: large sphere about 0.16 m either
-       side of the centre line, small sphere and cylinder about 0.05 m. -->
-  <xacro:property name="nose_depth"      value="0.0"/>  <!-- TEMP aim-and-shoot test: flat front; was 0.15 -->
-  <xacro:property name="nose_half_width" value="0.24"/>
-  <xacro:property name="nose_thickness"  value="0.02"/>
-  <xacro:property name="nose_mass"       value="0.40"/>
-  <xacro:property name="nose_mu"         value="0.8"/>
-  <xacro:property name="nose_plate_len"  value="${sqrt(nose_depth**2 + nose_half_width**2)}"/>
-  <xacro:property name="nose_plate_yaw"  value="${atan2(nose_half_width, nose_depth)}"/>
+  <!-- ===================== Front plate ===================== -->
+  <!-- Its face is 0.11 m ahead of the wheel axle, 5 cm clear of the tyres (which
+       reach 0.06 m ahead), so nothing touches an object before the face does.
+       Robot 0.49 m long, 1 cm inside the spawn limit.
+       A low neck joins it to the chassis front under the LiDAR scan, and one
+       post at its middle joins the two tiers: 0.23 m from the LiDAR, inside its
+       0.3 m minimum range, so the scan never sees it (posts at the plate ends
+       would be 0.32 m away, seen, and drawn into the map) -->
+  <xacro:property name="bumper_gap"       value="0.07"/>   <!-- chassis front to the plate's back -->
+  <xacro:property name="bumper_depth"     value="0.02"/>
+  <xacro:property name="bumper_width"     value="0.48"/>
+  <xacro:property name="bumper_mass"      value="0.40"/>
+  <xacro:property name="bumper_mu"        value="0.8"/>
+  <xacro:property name="neck_width"       value="0.10"/>
+  <xacro:property name="bumper_plate_x"   value="${bumper_gap + bumper_depth / 2.0}"/>
 
   <!-- One box with matching visual and collision -->
-  <xacro:macro name="solid_box" params="xyz size material rpy:='0 0 0'">
+  <xacro:macro name="solid_box" params="xyz size material">
     <visual>
-      <origin xyz="${xyz}" rpy="${rpy}"/>
+      <origin xyz="${xyz}" rpy="0 0 0"/>
       <geometry><box size="${size}"/></geometry>
       <material name="${material}"/>
     </visual>
     <collision>
-      <origin xyz="${xyz}" rpy="${rpy}"/>
+      <origin xyz="${xyz}" rpy="0 0 0"/>
       <geometry><box size="${size}"/></geometry>
     </collision>
   </xacro:macro>
@@ -220,39 +225,27 @@
     <origin xyz="0.05 0 ${chassis_height / 2.0 + lidar_height / 2.0}" rpy="0 0 0"/>
   </joint>
 
-  <!-- ===================== V nose ===================== -->
-  <!-- side: "left" or "right"; reflect: +1 for left, -1 for right.
-       Lower and upper plate along the line from the apex to that side's corner -->
-  <xacro:macro name="nose_plates" params="reflect">
-    <xacro:property name="cx" value="${nose_depth / 2.0}"/>
-    <xacro:property name="cy" value="${reflect * nose_half_width / 2.0}"/>
-    <xacro:solid_box xyz="${cx} ${cy} 0" rpy="0 0 ${reflect * nose_plate_yaw}"
-                     size="${nose_plate_len} ${nose_thickness} ${chassis_height}" material="grey"/>
-    <xacro:solid_box xyz="${cx} ${cy} ${upper_mid}" rpy="0 0 ${reflect * nose_plate_yaw}"
-                     size="${nose_plate_len} ${nose_thickness} ${upper_h}" material="grey"/>
-  </xacro:macro>
-
-  <link name="nose_link">
-    <xacro:nose_plates reflect="1"/>
-    <xacro:nose_plates reflect="-1"/>
-    <!-- One post at the apex joins the plates. It is 0.12 m from the LiDAR, inside
-         its 0.3 m minimum range, so the scan never sees it (posts at the outer
-         corners would be seen and drawn into the map along the robot's path) -->
-    <xacro:solid_box xyz="0 0 ${post_mid}" size="${nose_thickness} ${nose_thickness} ${post_h}" material="grey"/>
-    <xacro:inertial_box mass="${nose_mass}" x="${nose_depth}" y="${2 * nose_half_width}" z="${tiers_h}">
-      <origin xyz="${nose_depth / 2.0} 0 ${tiers_mass_z}" rpy="0 0 0"/>
+  <!-- ===================== Front plate ===================== -->
+  <link name="bumper_link">
+    <!-- Lower plate, upper plate, the post joining them, and the neck to the chassis -->
+    <xacro:solid_box xyz="${bumper_plate_x} 0 0" size="${bumper_depth} ${bumper_width} ${chassis_height}" material="grey"/>
+    <xacro:solid_box xyz="${bumper_plate_x} 0 ${upper_mid}" size="${bumper_depth} ${bumper_width} ${upper_h}" material="grey"/>
+    <xacro:solid_box xyz="${bumper_plate_x} 0 ${post_mid}" size="${bumper_depth} ${bumper_depth} ${post_h}" material="grey"/>
+    <xacro:solid_box xyz="${bumper_gap / 2.0} 0 0" size="${bumper_gap} ${neck_width} ${chassis_height}" material="grey"/>
+    <xacro:inertial_box mass="${bumper_mass}" x="${bumper_depth}" y="${bumper_width}" z="${tiers_h}">
+      <origin xyz="${bumper_plate_x} 0 ${tiers_mass_z}" rpy="0 0 0"/>
     </xacro:inertial_box>
   </link>
 
-  <joint name="nose_joint" type="fixed">
+  <joint name="bumper_joint" type="fixed">
     <parent link="chassis_link"/>
-    <child link="nose_link"/>
+    <child link="bumper_link"/>
     <origin xyz="${chassis_length / 2.0} 0 0" rpy="0 0 0"/>
   </joint>
 
-  <gazebo reference="nose_link">
-    <mu1>${nose_mu}</mu1>
-    <mu2>${nose_mu}</mu2>
+  <gazebo reference="bumper_link">
+    <mu1>${bumper_mu}</mu1>
+    <mu2>${bumper_mu}</mu2>
   </gazebo>
 
   <!-- Simulation parts: ros2_control hardware, Gazebo plugin, LiDAR sensor -->
