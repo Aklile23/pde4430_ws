@@ -19,6 +19,7 @@ setup(
     entry_points={
         'console_scripts': [
             'object_detector = bayrobot_tasks.object_detector:main',
+            'push_mission = bayrobot_tasks.push_mission:main',
         ],
     },
 )

@@ -86,6 +86,7 @@ class ObjectDetector(Node):
         self.gap = self.declare_parameter('cluster_gap', 0.15).value           # m between points of one object
         self.min_points = self.declare_parameter('min_points', 2).value
         self.map = None
+        self.pending = None                  # a scan whose transform had not arrived yet
         self.tf = Buffer()
         TransformListener(self.tf, self)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
@@ -104,13 +105,24 @@ class ObjectDetector(Node):
     def on_scan(self, scan):
         if self.map is None:
             return
+        # The odometry transform for a scan's time usually arrives just after the scan, so a
+        # scan that cannot be placed yet is kept and tried again when the next scan arrives.
+        pending, self.pending = self.pending, None
+        if pending is not None:
+            self.process(pending, retry=False)
+        self.process(scan, retry=True)
+
+    def process(self, scan, retry):
         frame, info, blocked = self.map
         try:
             # no timeout: waiting here would block the TF callbacks on this same thread
             t = self.tf.lookup_transform(frame, scan.header.frame_id, Time.from_msg(scan.header.stamp))
         except TransformException as e:
-            self.get_logger().warn(f'no map -> {scan.header.frame_id} transform yet: {e}',
-                                   throttle_duration_sec=5.0)
+            if retry:
+                self.pending = scan
+            else:
+                self.get_logger().warn(f'no map -> {scan.header.frame_id} transform yet: {e}',
+                                       throttle_duration_sec=5.0)
             return
         q = t.transform.rotation
         yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
