@@ -81,10 +81,10 @@ def generate_launch_description():
     )
 
     # Remap the controller's topics to the usual /cmd_vel and /odom
-    wing_controller = Node(
+    arm_controller = Node(
         package='controller_manager',
         executable='spawner',
-        arguments=['wing_controller'],
+        arguments=['arm_controller'],
         output='screen',
     )
 
@@ -101,7 +101,7 @@ def generate_launch_description():
     start_controllers = RegisterEventHandler(
         OnProcessExit(
             target_action=spawn,
-            on_exit=[joint_state_broadcaster, diff_drive_controller, wing_controller],
+            on_exit=[joint_state_broadcaster, diff_drive_controller, arm_controller],
         )
     )
 

@@ -11,7 +11,7 @@ controller_manager:
   ros__parameters:
     update_rate: 100  # Hz
 
-    # Publishes /joint_states from every state interface (the wheels and the wings)
+    # Publishes /joint_states from every state interface (the wheels, arms and elbows)
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
 
@@ -19,8 +19,8 @@ controller_manager:
     diff_drive_controller:
       type: diff_drive_controller/DiffDriveController
 
-    # Sets both wing angles from one Float64MultiArray on /wing_controller/commands
-    wing_controller:
+    # Sets the arm and elbow angles from one Float64MultiArray on /arm_controller/commands
+    arm_controller:
       type: position_controllers/JointGroupPositionController
 
 
@@ -60,10 +60,13 @@ diff_drive_controller:
     angular.z.min_acceleration: -3.0
 
 
-wing_controller:
+arm_controller:
   ros__parameters:
-    # Commands are [left, right] in radians: 0 is out (flush with the plate),
-    # +1.5708 left / -1.5708 right is folded back along the sides
+    # Commands are [left arm, right arm, left elbow, right elbow] in radians.
+    # Arms: 0 straight ahead, positive outward. Elbows: 0 straight on, positive inward.
+    # Folded [pi, pi, -pi/2, -pi/2]; poses in bayrobot_description/urdf/bayrobot.urdf.xacro
     joints:
-      - left_wing_joint
-      - right_wing_joint
+      - left_arm_joint
+      - right_arm_joint
+      - left_elbow_joint
+      - right_elbow_joint
