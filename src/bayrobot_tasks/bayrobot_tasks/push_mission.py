@@ -21,9 +21,14 @@ How each object is moved (tested 13 Dec, see README):
   which is which: the large sphere is the wide one. The small sphere and the
             cylinder look the same to the LiDAR, so the first small object is
             tapped: if it keeps rolling it is the sphere.
+  large     is caged instead: the arms close around it (forearms across its front) and the
+            robot carries it on Nav2 to the bay's centre line and straight into the bay, where
+            it stays, as the bay's door. Caged, it holds through turns and stops (tested
+            15 Dec). If it cannot be caged it gets shots like the small sphere.
 Order: small sphere, cylinder, large sphere. A sphere never quite stops at the back wall: with
-no rolling resistance it slowly rolls back out (seen in tests). So the run ends with a sweep of
-the lane in front of the bay, wings out, and the robot parks in the opening as its door.
+no rolling resistance it slowly rolls back out (seen in tests). So the run ends with the robot
+in the opening as its door: carrying the large sphere, or after sweeping the lane in front of
+the bay with the arms out if the large sphere had to be shot.
 Objects already in the opening or the bay are not obstacles: a later object, or the
 parked robot, only pushes them deeper.
 
@@ -37,11 +42,13 @@ from collections import deque
 
 import numpy as np
 import rclpy
-from geometry_msgs.msg import PoseArray, PoseStamped, TwistStamped
+from geometry_msgs.msg import Point32, Polygon, PoseArray, PoseStamped, TwistStamped
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 from nav_msgs.msg import OccupancyGrid
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
+from rclpy.parameter import Parameter
+from rclpy.parameter_client import AsyncParameterClient
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.time import Time
 from std_msgs.msg import Float64MultiArray
@@ -61,6 +68,18 @@ SLOW = 0.15                          # tap speed from this far before the expect
 RUN_IN = 0.3                         # Nav2 stops this far behind a push or catch pose
 LOOKOUTS = ((0.0, -0.8), (2.2, -0.3), (-2.2, -0.2), (2.0, 2.9), (-2.0, 2.9), (0.0, 3.4))
 BODY_GAP = 0.30                      # clearance either side of the robot's centre line when driving straight
+# Arm poses [left arm, right arm, left elbow, right elbow] in radians (see bayrobot.urdf.xacro)
+FOLDED = [math.pi, math.pi, -math.pi / 2, -math.pi / 2]
+FUNNEL = [0.330, 0.330, 0.0, 0.0]    # 18.9 deg, elbows straight: 0.80 m wide at the tips
+CAGE = [0.330, 0.330, 0.836, 0.836]  # 18.9 / 47.9 deg: around the large sphere, 8 mm clear
+SWEEP = [math.pi / 2, math.pi / 2, 0.0, 0.0]   # straight out sideways: 1.58 m across
+IN_CAGE = FACE + 0.30                # large sphere centre ahead of base_footprint when caged
+ARM_SWEEP = 0.6                      # room the arms need around their hinges to unfold
+# Nav2 outlines in base_footprint: arms folded (as nav2_params.yaml) and caged, ball included
+FOOT = [(0.11, 0.25), (0.11, -0.25), (-0.38, -0.25), (-0.38, 0.25)]
+CAGED = [(0.72, 0.12), (0.63, 0.27), (0.45, 0.37), (-0.38, 0.37),
+         (-0.38, -0.37), (0.45, -0.37), (0.63, -0.27), (0.72, -0.12)]
+CARRY_Y = 2.25                       # large sphere's centre when parked: past the strip, room behind it
 
 
 def wrap(a):
@@ -130,13 +149,35 @@ class Clearance:
         return bool((self(np.linspace(a, b, n), ignore) >= gap).all())
 
 
-def fits(clr, base, h, ignore=()):
-    """True if the robot's outline at base facing h is 5 cm clear of everything."""
-    xs, ys = np.linspace(-0.38, FACE, 11), np.linspace(-0.25, 0.25, 11)
-    body = np.concatenate([np.stack([xs, np.full(11, s)], 1) for s in (-0.25, 0.25)]
-                          + [np.stack([np.full(11, x), ys], 1) for x in (-0.38, FACE)])
+def outline_pts(poly, base, h, step=0.05):
+    """Points every step along the outline poly (robot frame) placed at base facing h."""
+    pts = []
+    for a, b in zip(poly, poly[1:] + poly[:1]):
+        n = max(2, int(math.dist(a, b) / step) + 1)
+        pts.append(np.linspace(a, b, n))
     c, s = math.cos(h), math.sin(h)
-    return bool((clr(body @ np.array([[c, s], [-s, c]]) + base, ignore) >= 0.05).all())
+    return np.concatenate(pts) @ np.array([[c, s], [-s, c]]) + base
+
+
+def fits(clr, base, h, ignore=(), poly=FOOT, gap=0.05):
+    """True if the robot's outline at base facing h is gap clear of everything."""
+    return bool((clr(outline_pts(poly, base, h), ignore) >= gap).all())
+
+
+def cage_heading(b, clr, ignore):
+    """Heading for caging the large sphere at b, or None. Prefer facing the bay (so the carry
+    starts straight), then up to 180 deg either side. The robot must fit behind the ball, the arms
+    need room to unfold there, and the caged outline must fit where the ball is."""
+    first = heading(b, OPEN)
+    for turn in [0.0] + [s * math.radians(d) for d in range(30, 181, 30) for s in (1, -1)]:
+        h = wrap(first + turn)
+        u = unit(h)
+        base = b - (IN_CAGE + STAND) * u
+        hinges = [base + 0.10 * u + s * 0.23 * np.array([-u[1], u[0]]) for s in (1, -1)]
+        if (fits(clr, base, h, ignore) and all(clr.point(p, ARM_SWEEP, ignore) for p in hinges)
+                and fits(clr, b - IN_CAGE * u, h, ignore, CAGED, 0.03)):
+            return h
+    return None
 
 
 def parked(clr, base, h, ignore):
@@ -261,7 +302,11 @@ class Mission(Node):
         self.tf = Buffer()
         TransformListener(self.tf, self)
         self.cmd = self.create_publisher(TwistStamped, '/cmd_vel', 10)
-        self.wing_cmd = self.create_publisher(Float64MultiArray, '/wing_controller/commands', 10)
+        self.arm_cmd = self.create_publisher(Float64MultiArray, '/arm_controller/commands', 10)
+        self.foot_pubs = [self.create_publisher(Polygon, f'/{c}/footprint', 1)
+                          for c in ('local_costmap', 'global_costmap')]
+        self.monitor = AsyncParameterClient(self, 'collision_monitor')
+        self.controller = AsyncParameterClient(self, 'controller_server')
         self.scans = deque(maxlen=300)       # (time, [(x, y, r)]) in the world frame
         self.clr = None
         self.objs = {}                       # key -> np.array([x, y])
@@ -335,9 +380,10 @@ class Mission(Node):
             time.sleep(0.05)
         self.stop()
 
-    def drive(self, h, legs):
+    def drive(self, h, legs, at=None):
         """Straight along heading h, holding it: legs = [(distance, speed), ...], measured from
-        the start along h. Negative speeds drive backwards (the robot still faces h)."""
+        the start along h. Negative speeds drive backwards (the robot still faces h).
+        at = (distance, fn): call fn once on the way, without stopping, when that far along."""
         x0, y0, _ = self.pose()
         u = unit(h)
         sign = 1.0 if legs[0][1] > 0 else -1.0
@@ -348,6 +394,9 @@ class Mission(Node):
             done = sign * ((x - x0) * u[0] + (y - y0) * u[1])
             if done >= total:
                 break
+            if at is not None and done >= at[0]:
+                at[1]()
+                at = None
             acc = 0.0
             for d, v in legs:
                 acc += d
@@ -661,28 +710,113 @@ class Mission(Node):
         self.refresh(key)
         return 'in' if in_bay(self.objs[key], RADIUS['small']) else 'fail'
 
-    def wings(self, out):
-        """Swing the wings out flush with the plate (0.86 m face) or fold them back along the sides."""
-        m = Float64MultiArray()
-        m.data = [0.0, 0.0] if out else [math.pi / 2, -math.pi / 2]
-        self.wing_cmd.publish(m)
-        self.wait(2.0)
+    def arms(self, pose, sec=2.0):
+        self.arm_cmd.publish(Float64MultiArray(data=[float(v) for v in pose]))
+        self.wait(sec)
+
+    def carrying(self, on):
+        """Tell Nav2 about the caged ball: its outline grows to include the cage and the ball, and
+        the collision monitor (which would see the ball inside the outline and hold the robot
+        still) is switched off, and Nav2 slows down: braking at 0.3 m/s while turning 1 rad/s at a
+        goal let the ball out past a forearm (seeds 7 and 11, 15 Dec)."""
+        poly = Polygon(points=[Point32(x=float(x), y=float(y)) for x, y in (CAGED if on else FOOT)])
+        for p in self.foot_pubs:
+            p.publish(poly)
+        for client, params in (
+                (self.monitor, [Parameter('FootprintApproach.enabled', value=not on)]),
+                (self.controller, [Parameter('FollowPath.desired_linear_vel', value=0.15 if on else 0.3),
+                                   Parameter('FollowPath.rotate_to_heading_angular_vel',
+                                             value=0.5 if on else 1.0)])):
+            if not client.wait_for_services(5.0):
+                self.log(f'could not reach Nav2 for {params[0].name}')
+                continue
+            f = client.set_parameters(params)
+            t0 = self.now()
+            while not f.done() and self.now() - t0 < 5.0:
+                time.sleep(0.05)
+            if not f.done() or not all(r.successful for r in f.result().results):
+                self.log(f'could not set {[p.name for p in params]}')
+        self.wait(1.0)
+
+    def caged(self):
+        """True if the LiDAR sees the large sphere where the cage holds it."""
+        x, y, yaw = self.pose()
+        spot = np.array((x, y)) + IN_CAGE * unit(yaw)
+        return any(math.hypot(d[0] - spot[0], d[1] - spot[1]) < 0.2 for d in self.look())
+
+    def cage_large(self):
+        """Close the arms around the large sphere. True if it ends up in the cage. The robot
+        stops STAND behind it, opens the arms as a funnel, looks again from close by, turns to
+        face the ball's centre and creeps on until the ball is at the plate, then bends the
+        elbows across its front."""
+        key = 'large'
+        for _ in range(3):
+            if not self.find(key):
+                self.log('cannot find the large sphere')
+                return False
+            h = cage_heading(self.objs[key], self.clr, (key,))
+            if h is None:
+                self.log(f'no room to cage the large sphere at ({self.objs[key][0]:+.2f}, {self.objs[key][1]:+.2f})')
+                return False
+            if self.approach(key, lambda b: (h,)) is None:
+                return False
+            self.arms(FUNNEL)
+            self.refresh(key)
+            x, y, _ = self.pose()
+            b = self.objs[key]
+            h = heading((x, y), b)
+            self.turn_to(h)
+            # Creep 12 cm past the expected contact so the plate is surely pushing the ball, and
+            # close the elbows on the move, keeping it against the plate (tested: caged with the
+            # ball up to 10 cm off either way; at a stop it rolls ahead and the forearms wedge it)
+            reach = math.dist((x, y), b) - IN_CAGE + 0.11
+            self.drive(h, [(reach + 0.05, 0.05)],
+                       at=(reach, lambda: self.arm_cmd.publish(Float64MultiArray(data=CAGE))))
+            self.wait(1.5)
+            if self.caged():
+                self.log('large sphere caged')
+                return True
+            self.log('the large sphere is not in the cage; trying again')
+            self.arms(FUNNEL)
+            self.back(0.4)
+            self.arms(FOLDED)
+        return False
+
+    def carry_large(self):
+        """Carry the caged large sphere onto the bay's centre line, behind anything in the lane
+        (the ball pushes it in ahead of itself), then straight into the bay. The robot stays there
+        with the arms around the ball: it is the door, and nothing gets past the cage (the gaps
+        beside the elbows are 13 cm, narrower than the small sphere)."""
+        self.clr.objects.pop('large', None)
+        self.carrying(True)
+        lane = [p[1] for k, p in self.objs.items()
+                if k != 'large' and abs(p[0]) < 0.6 and p[1] < OPEN[1]]
+        # Stop and turn onto the centre line well back, then push straight in without stopping:
+        # near the arena centre Gazebo sometimes ignores the arms touching the ball (tested 15 Dec),
+        # so a stop or turn there lets it roll out; the plate's straight push works everywhere.
+        y0 = max(-2.0, min([-1.0] + [y - 1.0 for y in lane]))
+        if not self.go_to(np.array((0.0, y0)), math.pi / 2):
+            return False
+        self.drive(math.pi / 2, [(CARRY_Y - IN_CAGE - self.pose()[1], 0.1)])
+        self.log('carried the large sphere into the bay; parked as the door')
+        return True
 
     def guard(self):
-        """Sweep the lane in front of the bay with the wings out, then park in the opening as its
-        door. A sphere in the bay rolls back out at a few mm/s and never stops by itself: this
-        pushes back any that have left, and the 0.86 m face holds them in (7 cm gaps each side
-        are too narrow for the small sphere)."""
+        """Without the large sphere to carry: sweep the lane in front of the bay with the arms
+        straight out sideways, then drive into the opening with the arms caged (0.71 m wide) and
+        stay as its door. A sphere in the bay rolls back out at a few mm/s and never stops by
+        itself: the sweep pushes back any that have left, and the cage holds them in."""
         self.refresh()
-        lane = [p[1] for p in self.objs.values() if abs(p[0]) < 0.55 and p[1] < OPEN[1]]
+        lane = [p[1] for p in self.objs.values() if abs(p[0]) < 0.8 and p[1] < OPEN[1]]
         y0 = max(-2.0, min([0.3] + [y - 0.8 for y in lane]))     # start behind anything in the lane
         if not self.go_to(np.array((0.0, y0)), math.pi / 2):
             return
-        self.wings(True)
-        self.drive(math.pi / 2, [(OPEN[1] - 0.15 - FACE - self.pose()[1], 0.2)])   # plate 15 cm short of the walls
-        self.wings(False)                                      # 0.48 m through the 1.0 m opening
+        self.arms(SWEEP)
+        self.drive(math.pi / 2, [(1.2 - FACE - self.pose()[1], 0.2)])   # arms 0.4 m short of the bay walls
+        self.back(0.3)
+        self.arms(CAGE)                                        # unfold here: inside the bay they hit the walls
+        self.carrying(True)
         self.drive(math.pi / 2, [(1.80 - FACE - self.pose()[1], 0.1)])            # plate at y 1.80
-        self.wings(True)
         self.log('parked in the opening as its door')
 
     # ---- the mission --------------------------------------------------------------
@@ -714,9 +848,13 @@ class Mission(Node):
             self.log(f'{k} could not be tested; trying the other small object')
         if cyl is not None:
             results['cylinder'] = self.deliver_cylinder(cyl)
-        if 'large' in self.objs:
-            results['large sphere'] = self.deliver_ball('large')
-        self.guard()
+        if 'large' in self.objs and self.cage_large() and self.carry_large():
+            results['large sphere'] = 'carried in'
+        else:
+            if 'large' in self.objs:
+                self.arms(FOLDED)
+                results['large sphere'] = self.deliver_ball('large')
+            self.guard()
         self.log(f'done in {self.now() - t_start:.0f} s: ' +
                  ', '.join(f'{k} {v}' for k, v in results.items()))
 
