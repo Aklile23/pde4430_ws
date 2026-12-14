@@ -3,7 +3,7 @@
   Simulation extensions for BayRobot (Gazebo Harmonic + ros2_control).
 
   1. <ros2_control>: the joints ros2_control drives: the two wheels, by velocity,
-     and the two wings, by position.
+     and the two arms and two elbows, by position.
   2. The gz_ros2_control plugin: runs the controller_manager inside Gazebo and
      loads bayrobot_control/config/bayrobot_controllers.yaml.
   3. The 2D LiDAR sensor, bridged to ROS by bayrobot_gazebo/config/bridge.yaml.
@@ -34,26 +34,47 @@
       <state_interface name="velocity"/>
     </joint>
 
-    <joint name="left_wing_joint">
+    <!-- Arms and elbows: commanded by position; they start folded so the robot fits the start pad -->
+    <joint name="left_arm_joint">
       <command_interface name="position">
-        <param name="min">0</param>
-        <param name="max">${pi/2}</param>
+        <param name="min">${arm_lower}</param>
+        <param name="max">${arm_upper}</param>
       </command_interface>
       <state_interface name="position">
-        <!-- Start folded so the robot fits the start pad -->
-        <param name="initial_value">${pi/2}</param>
+        <param name="initial_value">${pi}</param>
       </state_interface>
       <state_interface name="velocity"/>
     </joint>
 
-    <joint name="right_wing_joint">
+    <joint name="right_arm_joint">
       <command_interface name="position">
-        <param name="min">${-pi/2}</param>
-        <param name="max">0</param>
+        <param name="min">${arm_lower}</param>
+        <param name="max">${arm_upper}</param>
       </command_interface>
       <state_interface name="position">
-        <!-- Start folded so the robot fits the start pad -->
-        <param name="initial_value">${-pi/2}</param>
+        <param name="initial_value">${pi}</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+
+    <joint name="left_elbow_joint">
+      <command_interface name="position">
+        <param name="min">${elbow_lower}</param>
+        <param name="max">${elbow_upper}</param>
+      </command_interface>
+      <state_interface name="position">
+        <param name="initial_value">${-pi / 2}</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+
+    <joint name="right_elbow_joint">
+      <command_interface name="position">
+        <param name="min">${elbow_lower}</param>
+        <param name="max">${elbow_upper}</param>
+      </command_interface>
+      <state_interface name="position">
+        <param name="initial_value">${-pi / 2}</param>
       </state_interface>
       <state_interface name="velocity"/>
     </joint>
