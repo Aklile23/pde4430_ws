@@ -9,7 +9,11 @@
   robot lines up behind an object facing the bay and pushes straight (tested
   13 Dec: all three objects scored from 0-50 deg off the bay's centre line, up
   to 3 m out). Parked square-on, the same face also stops a rolling ball dead.
-  Nothing moves, and everything fits the 0.5 m x 0.5 m spawn limit.
+  Two short wings hinge at the plate's ends. They stay folded back along the
+  sides (the robot fits the 0.5 m x 0.5 m spawn limit, and Nav2 sees the same
+  footprint) and swing out flush with the plate only at the end of a run, when
+  the robot parks in the bay opening as a door: 0.86 m of flat face across the
+  1.0 m opening, so a sphere rolling back out of the bay stops against it.
 
   Version 1 had jointed flap arms (git history, 4ddc6fd): the large sphere sank
   into them and slipped out on turns, and no fixed shape inside 0.5 m can hold
@@ -18,7 +22,8 @@
   Frames (REP 103 / REP 105: x forward, y left, z up):
     base_footprint  - on the ground, directly below the wheel axle centre
     base_link       - at the wheel axle height
-    chassis_link, left/right_wheel_link, caster_link, lidar_link, bumper_link
+    chassis_link, left/right_wheel_link, caster_link, lidar_link, bumper_link,
+    left/right_wing_link
 
   Units: metres, kilograms, radians.
 -->
@@ -86,7 +91,7 @@
        would be 0.32 m away, seen, and drawn into the map) -->
   <xacro:property name="bumper_gap"       value="0.07"/>   <!-- chassis front to the plate's back -->
   <xacro:property name="bumper_depth"     value="0.02"/>
-  <xacro:property name="bumper_width"     value="0.48"/>
+  <xacro:property name="bumper_width"     value="0.46"/>
   <xacro:property name="bumper_mass"      value="0.40"/>
   <xacro:property name="bumper_mu"        value="0.8"/>
   <xacro:property name="neck_width"       value="0.10"/>
@@ -247,6 +252,41 @@
     <mu1>${bumper_mu}</mu1>
     <mu2>${bumper_mu}</mu2>
   </gazebo>
+
+  <!-- ===================== Wings ===================== -->
+  <!-- Two tiers like the plate, hinged at its ends. 0 rad: out, flush with the plate
+       (face 0.86 m wide, 7 cm short of each bay wall). Folded: back along the sides at
+       y = +-0.23, clear of the tyres (outer edge 0.195). No post joins the tiers, so
+       nothing crosses the LiDAR's scan height in either position -->
+  <xacro:property name="wing_length" value="0.20"/>
+  <xacro:property name="wing_mass"   value="0.10"/>
+
+  <xacro:macro name="wing" params="side reflect">
+    <link name="${side}_wing_link">
+      <xacro:solid_box xyz="0 ${reflect * wing_length / 2.0} 0" size="${bumper_depth} ${wing_length} ${chassis_height}" material="grey"/>
+      <xacro:solid_box xyz="0 ${reflect * wing_length / 2.0} ${upper_mid}" size="${bumper_depth} ${wing_length} ${upper_h}" material="grey"/>
+      <xacro:inertial_box mass="${wing_mass}" x="${bumper_depth}" y="${wing_length}" z="${tiers_h}">
+        <origin xyz="0 ${reflect * wing_length / 2.0} ${tiers_mass_z}" rpy="0 0 0"/>
+      </xacro:inertial_box>
+    </link>
+
+    <joint name="${side}_wing_joint" type="revolute">
+      <parent link="bumper_link"/>
+      <child link="${side}_wing_link"/>
+      <origin xyz="${bumper_plate_x} ${reflect * bumper_width / 2.0} 0" rpy="0 0 0"/>
+      <axis xyz="0 0 1"/>
+      <!-- Positive folds the left wing back, negative the right -->
+      <limit lower="${min(0, reflect * pi / 2)}" upper="${max(0, reflect * pi / 2)}" effort="20" velocity="2.0"/>
+    </joint>
+
+    <gazebo reference="${side}_wing_link">
+      <mu1>${bumper_mu}</mu1>
+      <mu2>${bumper_mu}</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:wing side="left"  reflect="1"/>
+  <xacro:wing side="right" reflect="-1"/>
 
   <!-- Simulation parts: ros2_control hardware, Gazebo plugin, LiDAR sensor -->
   <xacro:include filename="$(find bayrobot_description)/urdf/bayrobot.gazebo.xacro"/>

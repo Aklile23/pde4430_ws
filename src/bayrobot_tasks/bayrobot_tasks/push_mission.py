@@ -21,10 +21,11 @@ How each object is moved (tested 13 Dec, see README):
   which is which: the large sphere is the wide one. The small sphere and the
             cylinder look the same to the LiDAR, so the first small object is
             tapped: if it keeps rolling it is the sphere.
-Order: small sphere, cylinder, large sphere. Then the robot parks in the opening: a sphere
-never quite stops at the back wall, and with no rolling resistance it slowly rolls back out
-(seen in tests), so the robot's front plate holds it in. Objects already in the opening or the
-bay are not obstacles: a later object, or the parked robot, only pushes them deeper.
+Order: small sphere, cylinder, large sphere. A sphere never quite stops at the back wall: with
+no rolling resistance it slowly rolls back out (seen in tests). So the run ends with a sweep of
+the lane in front of the bay, wings out, and the robot parks in the opening as its door.
+Objects already in the opening or the bay are not obstacles: a later object, or the
+parked robot, only pushes them deeper.
 
 Positions here are in the world frame (bay opening at (0, 1.6)). The map frame's
 origin is where the robot spawns, given by the start_x/start_y/start_yaw parameters.
@@ -43,6 +44,7 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.time import Time
+from std_msgs.msg import Float64MultiArray
 from scipy.ndimage import distance_transform_edt
 from tf2_ros import Buffer, TransformException, TransformListener
 
@@ -259,10 +261,11 @@ class Mission(Node):
         self.tf = Buffer()
         TransformListener(self.tf, self)
         self.cmd = self.create_publisher(TwistStamped, '/cmd_vel', 10)
+        self.wing_cmd = self.create_publisher(Float64MultiArray, '/wing_controller/commands', 10)
         self.scans = deque(maxlen=300)       # (time, [(x, y, r)]) in the world frame
         self.clr = None
         self.objs = {}                       # key -> np.array([x, y])
-        self.rolled = {'large'}              # objects known to roll: the large sphere, and the small one once tapped
+        self.rolled = set()                  # spheres pushed so far (they may have rolled anywhere)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
                              reliability=ReliabilityPolicy.RELIABLE)
         self.create_subscription(OccupancyGrid, '/map', self.on_map, latched)
@@ -415,7 +418,8 @@ class Mission(Node):
                 else:
                     groups.append([x, y, r, 1])
         return [(g[0] / g[3], g[1] / g[3], g[2] / g[3]) for g in groups
-                if g[3] >= 0.4 * max(1, len(scans)) and g[2] / g[3] < 0.4]
+                if g[3] >= 0.4 * max(1, len(scans)) and g[2] / g[3] < 0.4
+                and self.clr((g[0] / g[3], g[1] / g[3]), self.clr.objects)[0] >= 0.08]  # not hugging a wall
 
     def set_objs(self):
         self.clr.objects = {k: (p[0], p[1], RADIUS[kind(k)]) for k, p in self.objs.items()
@@ -548,6 +552,7 @@ class Mission(Node):
             self.log(f'{key} rolls: it is the small sphere, rolling to the bay')
             self.watch(key, 90)
         else:
+            self.rolled.add(key)
             self.log(f'shot: {key} from ({self.objs[key][0]:+.2f}, {self.objs[key][1]:+.2f}), '
                      f'heading {math.degrees(h):.0f} deg')
             self.turn_to(h)
@@ -656,12 +661,29 @@ class Mission(Node):
         self.refresh(key)
         return 'in' if in_bay(self.objs[key], RADIUS['small']) else 'fail'
 
+    def wings(self, out):
+        """Swing the wings out flush with the plate (0.86 m face) or fold them back along the sides."""
+        m = Float64MultiArray()
+        m.data = [0.0, 0.0] if out else [math.pi / 2, -math.pi / 2]
+        self.wing_cmd.publish(m)
+        self.wait(2.0)
+
     def guard(self):
-        """Park in the opening facing in, front plate 8 cm past the strip: a sphere rolling back
-        off the back wall stops against it, still inside."""
-        if self.go_to(np.array((0.0, 0.9)), math.pi / 2):
-            self.drive(math.pi / 2, [(0.72, 0.1)])
-            self.log('parked in the opening')
+        """Sweep the lane in front of the bay with the wings out, then park in the opening as its
+        door. A sphere in the bay rolls back out at a few mm/s and never stops by itself: this
+        pushes back any that have left, and the 0.86 m face holds them in (7 cm gaps each side
+        are too narrow for the small sphere)."""
+        self.refresh()
+        lane = [p[1] for p in self.objs.values() if abs(p[0]) < 0.55 and p[1] < OPEN[1]]
+        y0 = max(-2.0, min([0.3] + [y - 0.8 for y in lane]))     # start behind anything in the lane
+        if not self.go_to(np.array((0.0, y0)), math.pi / 2):
+            return
+        self.wings(True)
+        self.drive(math.pi / 2, [(OPEN[1] - 0.15 - FACE - self.pose()[1], 0.2)])   # plate 15 cm short of the walls
+        self.wings(False)                                      # 0.48 m through the 1.0 m opening
+        self.drive(math.pi / 2, [(1.80 - FACE - self.pose()[1], 0.1)])            # plate at y 1.80
+        self.wings(True)
+        self.log('parked in the opening as its door')
 
     # ---- the mission --------------------------------------------------------------
     def run(self):
