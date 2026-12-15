@@ -22,12 +22,12 @@ How each object is moved (tested 13 Dec, see README):
             cylinder look the same to the LiDAR, so the first small object is
             tapped: if it keeps rolling it is the sphere.
   large     is caged instead: the arms close around it (forearms across its front) and the
-            robot carries it on Nav2 to the bay's centre line and straight into the bay, where
-            it stays, as the bay's door. Caged, it holds through turns and stops (tested
+            robot carries it on Nav2 to the bay's centre line and straight into the bay, lets go
+            and backs off a little, staying as the bay's door. Caged, it holds through turns and stops (tested
             15 Dec). If it cannot be caged it gets shots like the small sphere.
 Order: small sphere, cylinder, large sphere. A sphere never quite stops at the back wall: with
 no rolling resistance it slowly rolls back out (seen in tests). So the run ends with the robot
-in the opening as its door: carrying the large sphere, or after sweeping the lane in front of
+in the opening as its door: just behind the large sphere it let go of, or after sweeping the lane in front of
 the bay with the arms out if the large sphere had to be shot.
 Objects already in the opening or the bay are not obstacles: a later object, or the
 parked robot, only pushes them deeper.
@@ -816,9 +816,9 @@ class Mission(Node):
 
     def carry_large(self):
         """Carry the caged large sphere onto the bay's centre line, behind anything in the lane
-        (the ball pushes it in ahead of itself), then straight into the bay. The robot stays there
-        with the arms around the ball: it is the door, and nothing gets past the cage (the gaps
-        beside the elbows are 13 cm, narrower than the small sphere)."""
+        (the ball pushes it in ahead of itself), then straight into the bay. Then it lets go and
+        backs off 15 cm with the arms open: they are 0.80 m wide in the 1 m opening, so nothing
+        gets past, and if the ball rolls back out it stops on the plate, still wholly in."""
         self.clr.objects.pop('large', None)
         self.carrying(True)
         lane = [p[1] for k, p in self.objs.items()
@@ -830,7 +830,9 @@ class Mission(Node):
         if not self.go_to(np.array((0.0, y0)), math.pi / 2):
             return False
         self.drive(math.pi / 2, [(CARRY_Y - IN_CAGE - self.pose()[1], 0.1)])
-        self.log('carried the large sphere into the bay; parked as the door')
+        self.arms(FUNNEL)
+        self.back(self.pose()[1] + FACE - 1.80, 0.05)                          # plate at y 1.80
+        self.log('carried the large sphere into the bay, let go; parked as the door')
         return True
 
     def guard(self):
