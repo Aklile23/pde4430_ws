@@ -1,5 +1,5 @@
 """Start the assessment_bay world, spawn BayRobot on the start pad, start its
-ros2_control controllers and bridge the clock and LiDAR to ROS 2.
+ros2_control controllers and bridge the clock, LiDAR and camera to ROS 2.
 
     ros2 launch bayrobot_gazebo sim.launch.py
     ros2 launch bayrobot_gazebo sim.launch.py spawn_objects:=false        # empty arena, for mapping

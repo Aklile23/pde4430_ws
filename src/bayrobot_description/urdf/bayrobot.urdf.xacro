@@ -232,6 +232,32 @@
     <origin xyz="0.05 0 ${chassis_height / 2.0 + lidar_height / 2.0}" rpy="0 0 0"/>
   </joint>
 
+  <!-- ===================== Camera ===================== -->
+  <!-- On a thin mast on top of the LiDAR, high enough to see over the plate (0.40 m tall).
+       Used to tell the red small sphere from the green cylinder by colour -->
+  <xacro:property name="camera_z"   value="0.55"/>
+  <xacro:property name="lidar_top"  value="${ground_clearance + chassis_height + lidar_height}"/>
+  <link name="camera_link">
+    <visual>
+      <origin xyz="0 0 ${-(camera_z - lidar_top) / 2.0}" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.01" length="${camera_z - lidar_top}"/></geometry>
+      <material name="grey"/>
+    </visual>
+    <visual>
+      <geometry><box size="0.03 0.06 0.03"/></geometry>
+      <material name="black"/>
+    </visual>
+    <xacro:inertial_box mass="0.05" x="0.03" y="0.06" z="0.03">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_box>
+  </link>
+
+  <joint name="camera_joint" type="fixed">
+    <parent link="lidar_link"/>
+    <child link="camera_link"/>
+    <origin xyz="0 0 ${camera_z - lidar_top + lidar_height / 2.0}" rpy="0 0 0"/>
+  </joint>
+
   <!-- ===================== Front plate ===================== -->
   <link name="bumper_link">
     <!-- Lower plate, upper plate, the post joining them, and the neck to the chassis -->

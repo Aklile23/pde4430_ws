@@ -1,10 +1,11 @@
-"""Push the three objects into the bay, using only the LiDAR detector, AMCL and Nav2.
+"""Push the three objects into the bay, using the LiDAR detector, the camera, AMCL and Nav2.
 
     ros2 run bayrobot_tasks push_mission --ros-args -p use_sim_time:=true
 
 Start sim.launch.py, navigation.launch.py and object_detector first. Nothing here
 reads Gazebo: object positions come from /objects (the detector), the robot's
-position from AMCL (map -> base_footprint), and free space from /map.
+position from AMCL (map -> base_footprint), free space from /map, and colours from
+/camera/image.
 
 How each object is moved (tested 13 Dec, see README):
   spheres   have no rolling resistance, and a round object pushed by the flat
@@ -19,8 +20,10 @@ How each object is moved (tested 13 Dec, see README):
             cannot see it on the plate (closer than 0.3 m), so each leg is at most
             1 m, with a look between legs.
   which is which: the large sphere is the wide one. The small sphere and the
-            cylinder look the same to the LiDAR, so the first small object is
-            tapped: if it keeps rolling it is the sphere.
+            cylinder look the same to the LiDAR, so the robot turns to each and the
+            camera checks the colour: red is the sphere, green the cylinder. If it
+            can't tell, the first small object is tapped: if it keeps rolling it is
+            the sphere.
   large     is caged instead: the arms close around it (forearms across its front) and the
             robot carries it on Nav2 to the bay's centre line and straight into the bay, lets go
             and backs off a little, staying as the bay's door. Caged, it holds through turns and stops (tested
@@ -45,6 +48,7 @@ import rclpy
 from geometry_msgs.msg import Point32, Polygon, PoseArray, PoseStamped, TwistStamped
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 from nav_msgs.msg import OccupancyGrid
+from sensor_msgs.msg import Image
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.parameter import Parameter
@@ -80,6 +84,7 @@ ARM_SWEEP = 0.6                      # room the arms need around their hinges to
 FOOT = [(0.11, 0.25), (0.11, -0.25), (-0.38, -0.25), (-0.38, 0.25)]
 CAGED = [(0.72, 0.12), (0.63, 0.27), (0.45, 0.37), (-0.38, 0.37),
          (-0.38, -0.37), (0.45, -0.37), (0.63, -0.27), (0.72, -0.12)]
+CAM_X, CAM_FOV = -0.13, 1.4          # camera behind base_footprint, its horizontal view (rad), as in the URDF
 CARRY_Y = 2.25                       # large sphere's centre when parked: past the strip, room behind it
 
 
@@ -103,6 +108,30 @@ def glide_heading(pos, p, h, look=0.15):
     if along < 0.05:                                 # nearly level with p: just hold h
         return h, along
     return heading(pos, np.asarray(p) - max(0.0, along - look) * u), along
+
+
+def colour_at(img, b, d):
+    """'red' (small sphere), 'green' (cylinder) or None, for the object at bearing b (rad, left
+    is +) and distance d from the camera, in an RGB image. Looks below the horizon in a band 0.3 m
+    either side of where it should be (LiDAR positions can be that far out); if both colours are
+    there, takes the one nearer the middle."""
+    h, w, _ = img.shape
+    f = (w / 2) / math.tan(CAM_FOV / 2)
+    col = w / 2 - f * math.tan(b)
+    half = f * 0.3 / max(d, 0.5)
+    lo, hi = int(max(0, col - half)), int(min(w, col + half + 1))
+    if hi <= lo:
+        return None
+    band = img[h // 2:, lo:hi].astype(int)
+    r, g, bl = band[..., 0], band[..., 1], band[..., 2]
+    best = None
+    for name, mask in (('red', (r > 60) & (2 * r > 3 * g) & (2 * r > 3 * bl)),
+                       ('green', (g > 60) & (2 * g > 3 * r) & (2 * g > 3 * bl))):
+        if mask.sum() >= 15:
+            off = abs(np.nonzero(mask)[1].mean() + lo - col)
+            if best is None or off < best[1]:
+                best = (name, off)
+    return best[0] if best else None
 
 
 def kind(key):
@@ -326,6 +355,8 @@ class Mission(Node):
                              reliability=ReliabilityPolicy.RELIABLE)
         self.create_subscription(OccupancyGrid, '/map', self.on_map, latched)
         self.create_subscription(PoseArray, '/objects', self.on_objects, 10)
+        self.image = None                    # (time it came, latest camera frame)
+        self.create_subscription(Image, '/camera/image', lambda m: setattr(self, 'image', (self.now(), m)), 1)
         self.nav = BasicNavigator('push_mission_nav')
         self.short = 0.0                     # how far short of its pose the last go_to stopped
 
@@ -565,6 +596,20 @@ class Mission(Node):
         """Distance along h from the plate to the object's near side."""
         x, y, _ = self.pose()
         return max(0.0, float((self.objs[key] - (x, y)) @ unit(h)) - FACE - RADIUS[kind(key)])
+
+    def colour(self, key):
+        """Turn to face a small object and read its colour off the camera: 'red', 'green' or None."""
+        x, y, _ = self.pose()
+        self.turn_to(heading((x, y), self.objs[key]))
+        t = self.now()
+        self.wait(0.6)                               # a frame taken after the turn (5 a second)
+        if self.image is None or self.image[0] < t:
+            return None
+        x, y, yaw = self.pose()
+        cam = np.array((x, y)) + CAM_X * unit(yaw)
+        m = self.image[1]
+        img = np.frombuffer(m.data, np.uint8).reshape(m.height, m.width, 3)
+        return colour_at(img, wrap(heading(cam, self.objs[key]) - yaw), math.dist(cam, self.objs[key]))
 
     def survey(self):
         """Find one large and two small objects, driving to look-out points if some are hidden."""
@@ -867,7 +912,19 @@ class Mission(Node):
         smalls = sorted((k for k in self.objs if k != 'large'),
                         key=lambda k: math.dist(self.pose()[:2], self.objs[k]))
         cyl = None
-        for k in smalls:
+        # The camera tells them apart by colour: no driving over to tap one
+        cols = {k: self.colour(k) for k in smalls}
+        self.log('colours: ' + ', '.join(f'{k} {c}' for k, c in cols.items()))
+        reds = [k for k in smalls if cols[k] == 'red']
+        greens = [k for k in smalls if cols[k] == 'green']
+        sphere = reds[0] if len(reds) == 1 else None
+        if not reds and len(greens) == 1 and len(smalls) == 2:
+            sphere = next(k for k in smalls if k != greens[0])
+        if sphere is not None:
+            self.log(f'{sphere} is the small sphere, by colour')
+            results['small sphere'] = self.deliver_ball(sphere)
+            cyl = next((k for k in smalls if k != sphere), None)
+        for k in (smalls if sphere is None else []):   # colours unclear: tap one to find out
             others = [o for o in smalls if o != k]
             res = self.deliver_ball(k, test=True)
             if res == 'cylinder':
