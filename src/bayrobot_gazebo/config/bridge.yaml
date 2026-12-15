@@ -1,7 +1,7 @@
 # ros_gz_bridge configuration for BayRobot.
 # Each entry connects one Gazebo topic to one ROS 2 topic.
 #
-# Only the clock and sensors cross the bridge. Driving, odometry, TF and
+# Only the clock and sensors (LiDAR, camera) cross the bridge. Driving, odometry, TF and
 # joint states are handled by ros2_control, which already talks ROS.
 #
 # List Gazebo topics with:  gz topic -l
@@ -19,4 +19,11 @@
   gz_topic_name: "/scan"
   ros_type_name: "sensor_msgs/msg/LaserScan"
   gz_type_name: "gz.msgs.LaserScan"
+  direction: GZ_TO_ROS
+
+# Camera images
+- ros_topic_name: "/camera/image"
+  gz_topic_name: "/camera/image"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
   direction: GZ_TO_ROS
