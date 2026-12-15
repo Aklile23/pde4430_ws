@@ -62,6 +62,7 @@ STAND = 0.25                         # gap between plate and object before a pus
 RADIUS = {'large': 0.30, 'small': 0.10}
 LARGE_MIN_R = 0.175                  # detector radius at scan height: large ~0.26, small ~0.09
 CYL_IN_Y = 1.85                      # cylinder pushed until its centre is here (0.1 m past the strip)
+CYL_DEEP = 2.68                      # then on to the back, out of the large sphere's way (ends at 2.55)
 MAX_LEG = 1.0                        # longest cylinder push without a look
 TAP = 0.05                           # m/s, the test tap for a small object with a clear shot
 SLOW = 0.15                          # tap speed from this far before the expected contact: positions can be ~10 cm out
@@ -691,9 +692,10 @@ class Mission(Node):
                 self.log(f'cannot find {key}')
                 return 'fail'
             c = self.objs[key]
-            if in_bay(c, RADIUS['small']):
+            deep = in_bay(c, RADIUS['small'])
+            if deep and c[1] >= CYL_DEEP - 0.1:
                 return 'in'
-            route = cylinder_route(c, self.clr, (key,))
+            route = [np.array((c[0], CYL_DEEP))] if deep else cylinder_route(c, self.clr, (key,))
             if route is None:
                 self.log(f'no axis route for the cylinder at ({c[0]:+.2f}, {c[1]:+.2f})')
                 return 'fail'
@@ -707,6 +709,8 @@ class Mission(Node):
                 self.drive(h, [(self.gap(key, h), 0.1), (length, 0.15)])
                 self.objs[key] = self.objs[key] + length * u      # it slides with the plate and stops with it
                 self.back(0.35)
+                if deep:                                 # at the back wall the LiDAR can lose it: done
+                    return 'in'
         self.refresh(key)
         return 'in' if in_bay(self.objs[key], RADIUS['small']) else 'fail'
 
