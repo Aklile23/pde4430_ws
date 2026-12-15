@@ -95,6 +95,16 @@ def heading(a, b):
     return math.atan2(b[1] - a[1], b[0] - a[0])
 
 
+def glide_heading(pos, p, h, look=0.15):
+    """Where to steer to curve onto the line through p along h: a point on it look ahead, never
+    past p. Returns (heading, distance still to go along h)."""
+    u = unit(h)
+    along = float((np.asarray(p) - pos) @ u)
+    if along < 0.05:                                 # nearly level with p: just hold h
+        return h, along
+    return heading(pos, np.asarray(p) - max(0.0, along - look) * u), along
+
+
 def kind(key):
     return 'large' if key.startswith('large') else 'small'
 
@@ -407,6 +417,18 @@ class Mission(Node):
             time.sleep(0.05)
         self.stop()
 
+    def glide(self, p, h, v=0.08):
+        """Forward onto the line through p along h, steering, stopping level with p."""
+        t_end = self.now() + 20.0
+        while self.now() < t_end:
+            x, y, yaw = self.pose()
+            b, along = glide_heading(np.array((x, y)), p, h)
+            if along <= 0.0:
+                break
+            self.send(v, max(-0.5, min(0.5, 2.0 * wrap(b - yaw))))
+            time.sleep(0.05)
+        self.stop()
+
     def back(self, dist, v=0.15):
         self.drive(self.pose()[2], [(dist, -v)])
 
@@ -438,7 +460,13 @@ class Mission(Node):
         if d > 0.3 + RUN_IN:
             self.log(f'stuck {d:.2f} m from ({p[0]:+.2f}, {p[1]:+.2f})')
             return False
-        if fine and d > 0.03:
+        u, tol = unit(h), 0.03
+        if fine and d > 0.03 and float(e @ u) > 0.1 and abs(e[0] * u[1] - e[1] * u[0]) < float(e @ u):
+            self.glide(p, h)                         # curve onto the line: no turn away and back
+            x, y, yaw = self.pose()
+            e = np.asarray(p) - (x, y)
+            d, tol = float(np.hypot(*e)), 0.05
+        if fine and d > tol:                         # far off to the side or past p: square moves
             b = math.atan2(e[1], e[0])
             if abs(wrap(b - yaw)) < math.pi / 2:
                 self.turn_to(b)
