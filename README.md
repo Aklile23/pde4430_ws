@@ -2,7 +2,7 @@
 
 PDE4430 Mobile Robotics coursework 2026-27. A robot that finds three objects in the `assessment_bay` arena and pushes them into the loading bay by itself.
 
-This is a ROS 2 Jazzy workspace. The plan is in [Plan.md](Plan.md).
+This is a ROS 2 Jazzy workspace. [Plan.md](Plan.md) is my first plan from the start of the project. The robot changed a lot since then, this README describes what it does now.
 
 ## Packages
 
@@ -28,18 +28,25 @@ What I tried before this:
 
 ## Build
 
+Install what it needs:
+
 ```bash
-cd ~/Desktop/pde4430_cw/pde4430_ws
+sudo apt install ros-jazzy-ros-gz ros-jazzy-gz-ros2-control ros-jazzy-ros2-controllers ros-jazzy-xacro ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-slam-toolbox ros-jazzy-teleop-twist-keyboard ros-jazzy-joint-state-publisher-gui python3-scipy
+```
+
+Then clone and build:
+
+```bash
+git clone https://github.com/Aklile23/pde4430_ws.git
+cd pde4430_ws
 source /opt/ros/jazzy/setup.bash
 colcon build --symlink-install
 source install/setup.bash
 ```
 
-Needs `ros-jazzy-ros-gz`, `ros-jazzy-gz-ros2-control`, `ros-jazzy-ros2-controllers`, `ros-jazzy-xacro`, `ros-jazzy-navigation2`, `ros-jazzy-slam-toolbox` and `ros-jazzy-teleop-twist-keyboard`.
-
 ## Run
 
-Each in its own terminal:
+Each in its own terminal. In every new terminal, go into the `pde4430_ws` folder first and run `source /opt/ros/jazzy/setup.bash` and `source install/setup.bash`.
 
 ```bash
 ros2 launch bayrobot_gazebo sim.launch.py rviz:=false                # add layout:=random seed:=7 for a random layout
@@ -70,7 +77,7 @@ ros2 launch bayrobot_navigation slam.launch.py                              # ma
 2. Taps a small one. If it keeps rolling it's the small sphere, if it stops it's the cylinder.
 3. Pushes the small sphere at the bay so it rolls in.
 4. Pushes the cylinder in straight lines into the bay (it only slides straight).
-5. Goes around the big sphere with the arms, carries it to the bay and pushes it in. Nav2 normally keeps away from obstacles, so while carrying, the ball is treated as part of the robot.
+5. Goes around the big sphere with the arms, carries it to the bay and pushes it in, then opens the arms and backs off a bit to let it go. Nav2 normally keeps away from obstacles, so while carrying, the ball is treated as part of the robot.
 6. Stays in the bay opening as a door so the balls can't roll back out.
 
 It only uses the LiDAR, the map and its own position. It never reads where the objects really are in the simulator.
