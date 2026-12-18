@@ -215,13 +215,13 @@ def funnel_room(clr, base, h, b, ahead, ignore):
 
 def cage_heading(b, clr, ignore, first=None, ahead=IN_CAGE, outline=CAGED, stand=STAND, funnel=False):
     """Heading for caging the large sphere (or trapping a small object) at b, or None. Prefer
-    first (default: facing the bay), then up to 180 deg either side.
+    first (default: facing the bay), then up to 180 deg either side, every 10 deg (a ball among three pillars had one 10 deg window).
     The robot must fit behind it, the arms need room to unfold there, and the caged outline must
     fit where it is. stand: the gap between plate and object where the robot stops to unfold.
     funnel: the open arms must also clear everything from there to 10 cm past the catch (an arm
     caught a pillar 0.56 m from the small sphere and the wheels slipped, seed 17, 18 Dec)."""
     first = heading(b, OPEN) if first is None else first
-    for turn in [0.0] + [s * math.radians(d) for d in range(30, 181, 30) for s in (1, -1)]:
+    for turn in [0.0] + [s * math.radians(d) for d in range(10, 181, 10) for s in (1, -1)]:
         h = wrap(first + turn)
         u = unit(h)
         base = b - (ahead + stand) * u
