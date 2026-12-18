@@ -68,8 +68,9 @@ TRAP = [-0.5, -0.5, -1.5, -1.5]      # arms angled in (lower tiers 0.09 m apart)
 RELEASE = [0.0, 0.0, -1.0, -1.0]     # arms straight, forearms out: 0.80 m wide, tips 0.57 m ahead
 IN_TRAP = FACE + 0.10                # small object's centre ahead of base_footprint, against the plate
 LIDAR_X = -0.13                      # LiDAR behind base_footprint, as in the URDF
-LET_GO_Y = 2.15                      # robot's y when it lets go in the bay: RELEASE tips 3 cm off the back wall
-SMALL_IN = (2.68, 2.47)              # small object's centre after the plate push: at the back wall, then against it
+LET_GO_Y = 0.85                      # robot's y when it lets go, before the line: the arms fold clear of the bay walls
+SPHERE_IN = 2.2                      # small sphere's centre after its push: wholly in, short of the cylinder
+CYL_IN = 2.68                        # cylinder's centre after the plate push: at the back wall, room in front
 IN_CAGE = FACE + 0.30                # large sphere centre ahead of base_footprint when caged
 ARM_SWEEP = 0.6                      # room the arms need around their hinges to unfold
 # Nav2 outlines in base_footprint: arms folded (as nav2_params.yaml) and caged, ball included
@@ -339,12 +340,13 @@ class Mission(Node):
             time.sleep(0.05)
         self.stop()
 
-    def glide(self, p, h, v=0.08):
-        """Forward onto the line through p along h, steering, stopping level with p."""
+    def glide(self, p, h, v=0.08, look=0.15):
+        """Forward onto the line through p along h, steering, stopping level with p. A longer look
+        curves on more gently."""
         t_end = self.now() + 20.0
         while self.now() < t_end:
             x, y, yaw = self.pose()
-            b, along = glide_heading(np.array((x, y)), p, h)
+            b, along = glide_heading(np.array((x, y)), p, h, look)
             if along <= 0.0:
                 break
             self.send(v, max(-0.5, min(0.5, 2.0 * wrap(b - yaw))))
@@ -517,14 +519,16 @@ class Mission(Node):
         outline grows to include the arms and the object, and
         the collision monitor (which would see the ball inside the outline and hold the robot
         still) is switched off, and Nav2 slows down: braking at 0.3 m/s while turning 1 rad/s at a
-        goal let the ball out past a forearm (seeds 7 and 11, 15 Dec)."""
+        goal let the caged ball out past a forearm (seeds 7 and 11, 15 Dec). A trapped small
+        object is held tighter, so it goes faster."""
         on = outline is not None
+        speed = 0.25 if outline is TRAPPED else 0.15 if on else 0.3
         poly = Polygon(points=[Point32(x=float(x), y=float(y)) for x, y in (outline if on else FOOT)])
         for p in self.foot_pubs:
             p.publish(poly)
         for client, params in (
                 (self.monitor, [Parameter('FootprintApproach.enabled', value=not on)]),
-                (self.controller, [Parameter('FollowPath.desired_linear_vel', value=0.15 if on else 0.3),
+                (self.controller, [Parameter('FollowPath.desired_linear_vel', value=speed),
                                    Parameter('FollowPath.rotate_to_heading_angular_vel',
                                              value=0.5 if on else 1.0)])):
             if not client.wait_for_services(5.0):
@@ -582,16 +586,12 @@ class Mission(Node):
             self.arms(FOLDED)
         return False
 
-    def line_up_y(self, key, past=False):
+    def line_up_y(self, key):
         """Where on the bay's centre line to stop and turn before the straight run in: well back
         (near the arena centre Gazebo sometimes ignores the arms touching an object, tested 15 Dec,
         so a stop or turn there lets it roll out; the straight push works everywhere), and behind
-        anything in the lane, which then gets pushed in ahead. past: a small object in the arms
-        cannot push anything ahead (the arm knocks it away), so line up just past it instead."""
+        anything in the lane, which then gets pushed in ahead."""
         lane = [p[1] for k, p in self.objs.items() if k != key and abs(p[0]) < 0.6 and p[1] < OPEN[1]]
-        if past and lane:
-            # shortcut: an object closer than 1.3 m to the opening is still clipped on the way in
-            return min(0.6, max(lane) + 0.7)
         return max(-2.0, min([-1.0] + [y - 1.0 for y in lane]))
 
     def near_points(self, m, x, y, yaw):
@@ -664,27 +664,34 @@ class Mission(Node):
         return False
 
     def carry_small(self, key, deep):
-        """Carry the trapped object onto the bay's centre line and straight in, let go with the
-        forearm tips just off the back wall, back out, fold the arms and push it on with the plate
-        until its centre is at y deep. The pushes stop on position, short of the wall: wheels
-        spinning against it would spoil the odometry before the large sphere's carry."""
+        """Carry the trapped object to just short of the bay's opening on its centre line, turn once
+        to face the bay, let go before the line, fold the arms and push it in with the plate in one
+        go, stopping when its centre is at y deep, then back out once. The arms never go into the
+        bay, so they cannot catch its walls. The push stops on position, short of the back wall:
+        wheels spinning against it would spoil the odometry before the large sphere's carry."""
         self.clr.objects.pop(key, None)
         self.carrying(TRAPPED)
-        if not self.go_to(np.array((0.0, self.line_up_y(key, past=True))), math.pi / 2):
+        # shortcut: an object in the lane between here and the opening still gets pushed in ahead
+        start = np.array((0.0, LET_GO_Y - 0.6))
+        # Nav2 to 0.9 m short of the door, then one turn and a gentle curve onto the centre
+        # line: the folded robot is 0.50 m wide in the 1.0 m opening
+        if not self.go_to(start, math.pi / 2, fine=False):
             self.arms(FUNNEL)
             self.back(0.4)
             self.arms(FOLDED)
             self.carrying(None)
             return False
-        self.drive(math.pi / 2, [(LET_GO_Y - self.pose()[1], 0.1)])
+        door = np.array((0.0, LET_GO_Y))
+        self.turn_to(glide_heading(np.array(self.pose()[:2]), door, math.pi / 2, 0.4)[0])   # one turn, then curve on
+        self.glide(door, math.pi / 2, 0.15, 0.4)
+        self.turn_to(math.pi / 2)                    # let go square: 20 deg off, the sphere rolled off the plate (seed 3)
         self.arms(RELEASE)
-        self.back(self.pose()[1] - 0.9, 0.15)                 # folding arms clear the bay walls from here
         self.arms(FOLDED)
         self.carrying(None)
-        self.drive(math.pi / 2, [(deep - RADIUS['small'] - FACE - self.pose()[1], 0.1)])
+        self.drive(math.pi / 2, [(deep - RADIUS['small'] - FACE - self.pose()[1], 0.15)])
         self.back(self.pose()[1] - 1.0, 0.15)
-        self.objs[key] = np.array((0.0, deep))
-        self.log(f'carried {key} into the bay and pushed it to y {deep:.2f}')
+        self.objs[key] = np.array((self.pose()[0], deep))
+        self.log(f'carried {key} into the bay, pushed to y {deep:.2f}')
         return True
 
     def carry_large(self):
@@ -744,7 +751,7 @@ class Mission(Node):
         order = sorted(smalls, key=lambda k: k != cyl)
         for k in order:
             name = k if cyl is None else 'cylinder' if k == cyl else 'small sphere'
-            deep = SMALL_IN[min(1, sum(v == 'in' for v in results.values()))]
+            deep = SPHERE_IN if 'in' in results.values() else CYL_IN
             results[name] = 'in' if self.trap_small(k) and self.carry_small(k, deep) else 'fail'
         if 'large' in self.objs and self.cage_large() and self.carry_large():
             results['large sphere'] = 'carried in'
