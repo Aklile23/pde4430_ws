@@ -39,7 +39,8 @@ from collections import deque
 
 import numpy as np
 import rclpy
-from geometry_msgs.msg import Point32, Polygon, PoseArray, PoseStamped, TwistStamped
+from bayrobot_interfaces.msg import DetectedObjects
+from geometry_msgs.msg import Point32, Polygon, PoseStamped, TwistStamped
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 from nav_msgs.msg import OccupancyGrid
 from sensor_msgs.msg import Image, LaserScan
@@ -260,7 +261,7 @@ class Mission(Node):
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
                              reliability=ReliabilityPolicy.RELIABLE)
         self.create_subscription(OccupancyGrid, '/map', self.on_map, latched)
-        self.create_subscription(PoseArray, '/objects', self.on_objects, 10)
+        self.create_subscription(DetectedObjects, '/objects', self.on_objects, 10)
         self.image = None                    # (time it came, latest camera frame)
         self.laser = None                    # latest raw scan, to check a trapped object
         self.create_subscription(LaserScan, '/scan', lambda m: setattr(self, 'laser', m), 10)
@@ -275,11 +276,11 @@ class Mission(Node):
                              (m.info.origin.position.x, m.info.origin.position.y), self.start)
 
     def on_objects(self, msg):
-        if not msg.poses:
+        if not msg.objects:
             dets = []
         else:
-            xy = map_to_world([(p.position.x, p.position.y) for p in msg.poses], self.start)
-            dets = [(x, y, p.position.z) for (x, y), p in zip(xy, msg.poses)]
+            xy = map_to_world([(o.x, o.y) for o in msg.objects], self.start)
+            dets = [(x, y, o.radius) for (x, y), o in zip(xy, msg.objects)]
         self.scans.append((Time.from_msg(msg.header.stamp).nanoseconds * 1e-9, dets))
 
     def now(self):

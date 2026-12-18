@@ -8,8 +8,8 @@ the arena, so a scan point that lands on free floor, away from every wall and
 pillar, must belong to an object. Neighbouring points are grouped and each
 group becomes one object:
 
-    /objects          PoseArray in the map frame. position.x/y is the object's
-                      centre; position.z holds its radius at the scan height
+    /objects          DetectedObjects (bayrobot_interfaces) in the map frame:
+                      each object's centre and its radius at the scan height
                       (about 0.26 m for the large sphere, 0.09-0.10 m for the
                       small sphere and the cylinder).
     /objects_markers  MarkerArray for RViz: blue for large, orange for small.
@@ -21,7 +21,7 @@ import math
 
 import numpy as np
 import rclpy
-from geometry_msgs.msg import Pose, PoseArray
+from bayrobot_interfaces.msg import DetectedObject, DetectedObjects
 from nav_msgs.msg import OccupancyGrid
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -93,7 +93,7 @@ class ObjectDetector(Node):
                              reliability=ReliabilityPolicy.RELIABLE)
         self.create_subscription(OccupancyGrid, '/map', self.on_map, latched)
         self.create_subscription(LaserScan, '/scan', self.on_scan, 10)
-        self.pub = self.create_publisher(PoseArray, '/objects', 10)
+        self.pub = self.create_publisher(DetectedObjects, '/objects', 10)
         self.markers = self.create_publisher(MarkerArray, '/objects_markers', 10)
 
     def on_map(self, m):
@@ -147,15 +147,12 @@ class ObjectDetector(Node):
         self.publish(found, frame, scan.header.stamp)
 
     def publish(self, found, frame, stamp):
-        arr = PoseArray()
+        arr = DetectedObjects()
         arr.header.frame_id = frame
         arr.header.stamp = stamp
         marks = MarkerArray(markers=[Marker(action=Marker.DELETEALL)])
         for i, ((x, y), r) in enumerate(found):
-            p = Pose()
-            p.position.x, p.position.y, p.position.z = float(x), float(y), float(r)
-            p.orientation.w = 1.0
-            arr.poses.append(p)
+            arr.objects.append(DetectedObject(x=float(x), y=float(y), radius=float(r)))
             m = Marker(type=Marker.CYLINDER, action=Marker.ADD, id=i, ns='objects')
             m.header = arr.header
             m.pose.position.x, m.pose.position.y, m.pose.position.z = float(x), float(y), 0.15

@@ -13,6 +13,7 @@ This is a ROS 2 Jazzy workspace. [Plan.md](Plan.md) is my first plan from the st
 | `bayrobot_gazebo` | Gazebo launch, spawns the robot on the start pad |
 | `bayrobot_navigation` | SLAM, Nav2, the saved map |
 | `bayrobot_tasks` | the object detector and the push mission |
+| `bayrobot_interfaces` | the message the detector sends: the objects it sees |
 | `assessment_bay` | the course arena, an unchanged copy of [sameerkishore/ros2_assessment_world](https://github.com/sameerkishore/ros2_assessment_world) |
 
 ## The robot
