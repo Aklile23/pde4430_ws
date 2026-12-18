@@ -67,6 +67,7 @@ SWEEP = [math.pi / 2, math.pi / 2, 0.0, 0.0]   # straight out sideways: 1.58 m a
 TRAP = [-0.5, -0.5, -1.5, -1.5]      # arms angled in (lower tiers 0.09 m apart), forearms bent out
 RELEASE = [0.0, 0.0, -1.0, -1.0]     # arms straight, forearms out: 0.80 m wide, tips 0.57 m ahead
 IN_TRAP = FACE + 0.10                # small object's centre ahead of base_footprint, against the plate
+NEAR = 0.45                          # trap_small's Nav2 goal, from the small object's centre
 LIDAR_X = -0.13                      # LiDAR behind base_footprint, as in the URDF
 LET_GO_Y = 0.85                      # robot's y when it lets go, before the line: the arms fold clear of the bay walls
 SPHERE_IN = 2.2                      # small sphere's centre after its push: wholly in, short of the cylinder
@@ -358,7 +359,8 @@ class Mission(Node):
 
     def go_to(self, p, h, fine=True):
         """Nav2 to 0.3 m behind (p, h), as Nav2 gives up close to an object, then (if fine) drive
-        the rest and line up exactly with short straight moves. Not fine: stop 0.3 m short."""
+        the rest and line up exactly with short straight moves. Not fine: stop 0.3 m short, as Nav2
+        left it (no extra turns: the caller turns once itself)."""
         g = PoseStamped()
         g.header.frame_id = 'map'
         pre = np.asarray(p) - RUN_IN * unit(h)
@@ -371,12 +373,19 @@ class Mission(Node):
         x, y, _ = self.pose()
         if math.dist((x, y), p) > 0.3:
             self.nav.goToPose(g)
-            t0 = self.now()
+            t0, close = self.now(), False
             while not self.nav.isTaskComplete():
                 if self.now() - t0 > 120.0:
                     self.nav.cancelTask()
                     break
-            if self.nav.getResult() != TaskResult.SUCCEEDED:
+                # Stop Nav2 25 cm out. Closer in, its controller hunts for a goal it is too near
+                # to drive to, turning to and fro on the spot (18 s, fixed layout 18 Dec)
+                if math.dist(self.pose()[:2], pre) < 0.25:
+                    self.nav.cancelTask()
+                    close = True
+                    break
+                time.sleep(0.1)
+            if not close and self.nav.getResult() != TaskResult.SUCCEEDED:
                 self.log('Nav2 did not reach the goal')
         x, y, yaw = self.pose()
         e = np.asarray(p if fine else pre) - (x, y)
@@ -386,6 +395,7 @@ class Mission(Node):
             return False
         u, tol = unit(h), 0.03
         if fine and d > 0.03 and float(e @ u) > 0.1 and abs(e[0] * u[1] - e[1] * u[0]) < float(e @ u):
+            self.turn_to(glide_heading(np.array((x, y)), p, h)[0])   # one turn, then curve onto the line
             self.glide(p, h)                         # curve onto the line: no turn away and back
             x, y, yaw = self.pose()
             e = np.asarray(p) - (x, y)
@@ -398,7 +408,8 @@ class Mission(Node):
             else:
                 self.turn_to(b + math.pi)
                 self.drive(b + math.pi, [(d, -0.08)])
-        self.turn_to(h)
+        if fine:
+            self.turn_to(h)
         return True
 
     # ---- seeing -------------------------------------------------------------------
@@ -447,9 +458,22 @@ class Mission(Node):
         return seen
 
     def find(self, key):
-        """Refresh; if key is out of sight, look for it from the look-out points."""
+        """Refresh; if key is out of sight, go and look near where it was seen this run (objects
+        do not move unless pushed), then from the look-out points. A small object only shows as a
+        few LiDAR points from beyond about 2.5 m, and a look-out right next to it is skipped."""
         if key in self.refresh(key):
             return True
+        b = self.objs[key]
+        x, y, _ = self.pose()
+        side = heading(b, (x, y))
+        for turn in (0.0, 0.8, -0.8, 1.6, -1.6):              # robot's side first, then round it
+            spot = b + 1.2 * unit(side + turn)
+            if self.clr.point(spot, 0.6, (key,)):
+                self.log(f'looking for {key} from near where it was seen, ({spot[0]:+.1f}, {spot[1]:+.1f})')
+                self.go_to(spot, heading(spot, b), fine=False)
+                if key in self.refresh(key):
+                    return True
+                break
         for spot in LOOKOUTS:
             if self.clr.point(spot, 0.6):
                 self.log(f'looking for {key} from ({spot[0]:+.1f}, {spot[1]:+.1f})')
@@ -637,21 +661,23 @@ class Mission(Node):
                 return False
             x, y, _ = self.pose()
             b = self.objs[key]
-            # Nav2 stops RUN_IN short of the push pose (go_to, not fine): the arms unfold there
-            h = cage_heading(b, self.clr, (key,), heading((x, y), b), IN_TRAP, TRAPPED, STAND + RUN_IN)
+            # stand: the furthest Nav2 leaves it
+            h = cage_heading(b, self.clr, (key,), heading((x, y), b), IN_TRAP, TRAPPED, NEAR + 0.25 - IN_TRAP)
             if h is None:
                 self.log(f'no room to trap {key} at ({b[0]:+.2f}, {b[1]:+.2f})')
                 return False
-            if not self.go_to(b - (IN_TRAP + STAND) * unit(h), h, fine=False):
+            # Nav2 goal NEAR from its centre; stopped 25 cm before that, about where the costmap's inflation starts
+            if not self.go_to(b - (NEAR - RUN_IN) * unit(h), h, fine=False):
                 return False
+            x, y, _ = self.pose()
+            self.turn_to(heading((x, y), b))         # face it before the arms open: side-on, an arm knocks it away
             self.arms(FUNNEL)
             self.refresh(key)
             x, y, _ = self.pose()
             b = self.objs[key]
-            h = heading((x, y), b)
-            self.turn_to(h)
+            h = heading((x, y), b)                   # the creep steers onto it: no second turn
             reach = math.dist((x, y), b) - IN_TRAP + 0.05
-            self.drive(h, [(reach + 0.05, 0.05)],
+            self.drive(h, [(max(0.0, reach - 0.15), 0.1), (min(reach, 0.15) + 0.05, 0.05)],
                        at=(reach, lambda: self.arm_cmd.publish(Float64MultiArray(data=TRAP))))
             self.wait(1.0)
             if self.trapped():
@@ -673,8 +699,8 @@ class Mission(Node):
         self.carrying(TRAPPED)
         # shortcut: an object in the lane between here and the opening still gets pushed in ahead
         start = np.array((0.0, LET_GO_Y - 0.6))
-        # Nav2 to 0.9 m short of the door, then one turn and a gentle curve onto the centre
-        # line: the folded robot is 0.50 m wide in the 1.0 m opening
+        # Nav2 stops 25 cm out from 0.9 m short of the door, then one turn and a gentle curve
+        # onto the centre line: the folded robot is 0.50 m wide in the 1.0 m opening
         if not self.go_to(start, math.pi / 2, fine=False):
             self.arms(FUNNEL)
             self.back(0.4)
