@@ -17,7 +17,7 @@ This is a ROS 2 Jazzy workspace. [Plan.md](Plan.md) is my first plan from the st
 
 ## The robot
 
-It's the course PushBot with a flat plate on the front and an arm with an elbow on each end of the plate. The arms fold back along the sides so the robot fits the 0.5 m start pad. When they open, they can go around the big sphere and hold it like a cage, so the robot can carry it without it rolling away. The small sphere and the cylinder are just pushed with the plate.
+It's the course PushBot with a flat plate on the front and an arm with an elbow on each end of the plate. The arms fold back along the sides so the robot fits the 0.5 m start pad. When they open, they can go around the big sphere and hold it like a cage, so the robot can carry it without it rolling away. They can also close in front of the small sphere or the cylinder and hold it against the plate, so those get carried too. A camera tells the red sphere and the green cylinder apart.
 
 The base robot, wheels, LiDAR and drive settings come from the course `pde4430-pushbot` materials.
 
@@ -25,6 +25,7 @@ What I tried before this:
 - flap arms first, then elbow arms on the chassis. I thought the ball slipped out of them on turns, so I dropped them. Later I found that was a mistake in my test.
 - a V-shaped nose. The spheres rolled out of it to the side.
 - a flat plate that aims the balls at the bay. It worked for the small objects but the big sphere usually didn't go in, and the balls slowly roll back out of the bay.
+- pushing the small sphere and the cylinder with the plate. The sphere had to be aimed from far away and the cylinder only slides straight, so it was slow and sometimes missed. Now they are carried.
 
 ## Build
 
@@ -74,16 +75,18 @@ ros2 launch bayrobot_navigation slam.launch.py                              # ma
 ## What the mission does
 
 1. Looks around until it has found the big object and the two small ones.
-2. Taps a small one. If it keeps rolling it's the small sphere, if it stops it's the cylinder.
-3. Pushes the small sphere at the bay so it rolls in.
-4. Pushes the cylinder in straight lines into the bay (it only slides straight).
-5. Goes around the big sphere with the arms, carries it to the bay and pushes it in, then opens the arms and backs off a bit to let it go. Nav2 normally keeps away from obstacles, so while carrying, the ball is treated as part of the robot.
+2. Turns to each small one and checks its colour with the camera. Red is the small sphere, green is the cylinder.
+3. Closes the arms on the cylinder, carries it to the front of the bay, lets go and pushes it in to the back wall.
+4. Does the same with the small sphere.
+5. Goes around the big sphere with the arms, carries it to the bay and pushes it in, then opens the arms and backs off a bit to let it go. If the ball gets away on the way, the robot goes and catches it again.
 6. Stays in the bay opening as a door so the balls can't roll back out.
 
-It only uses the LiDAR, the map and its own position. It never reads where the objects really are in the simulator.
+Nav2 normally keeps away from obstacles, so while carrying, the object is treated as part of the robot.
+
+It only uses the LiDAR, the camera, the map and its own position. It never reads where the objects really are in the simulator.
 
 ## Problems
 
 - In Gazebo the arms sometimes go through the ball in the middle of the arena, so the robot doesn't stop or turn there while carrying it.
-- A cylinder against a wall can't be pushed in yet.
-- Nav2 can get stuck with the arms open in tight spots.
+- A small object right next to a pillar or a wall sometimes gets skipped, because there is no room to open the arms.
+- The small sphere can roll back out of the bay before the robot parks in the opening.

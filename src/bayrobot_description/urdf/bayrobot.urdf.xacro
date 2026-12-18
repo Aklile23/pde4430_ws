@@ -294,12 +294,18 @@
                              arms beside it, forearms across its front, 8 mm clear
                              everywhere, so it is held without being squeezed. Robot 0.71 m
                              wide, so it still fits the 1.0 m bay opening.
+         trap    -28.6 / -86 arms angled in, forearms bent out: the arms' lower tiers close
+                             to 0.09 m apart in front of a small sphere or the cylinder
+                             against the plate, so either is held while carried. Robot
+                             0.50 m wide, forearm tips 0.52 m ahead.
+         release   0 / -57   arms straight, forearms out: 0.80 m wide and 0.57 m ahead, to let
+                             go of a small object in front of the bay.
        The arms stick out past 0.5 m only once unfolded (allowed for jointed arms). -->
   <xacro:property name="arm_length"     value="0.36"/>
   <xacro:property name="forearm_length" value="0.20"/>
   <xacro:property name="arm_mass"       value="0.30"/>
   <xacro:property name="forearm_mass"   value="0.10"/>
-  <xacro:property name="arm_lower"   value="-0.2"/>
+  <xacro:property name="arm_lower"   value="-0.5"/>
   <xacro:property name="arm_upper"   value="${pi}"/>
   <xacro:property name="elbow_lower" value="${-pi / 2}"/>
   <xacro:property name="elbow_upper" value="2.0"/>
