@@ -24,6 +24,7 @@ from launch.substitutions import LaunchConfiguration
 
 
 def generate_launch_description():
+    """Start slam_toolbox for making the map."""
     pkg = get_package_share_directory('bayrobot_navigation')
     slam_pkg = get_package_share_directory('slam_toolbox')
 

@@ -27,6 +27,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
+    """Start the arena, spawn the robot, start its controllers and the Gazebo-to-ROS bridge."""
     desc_pkg = get_package_share_directory('bayrobot_description')
     gz_pkg = get_package_share_directory('bayrobot_gazebo')
     bay_pkg = get_package_share_directory('assessment_bay')

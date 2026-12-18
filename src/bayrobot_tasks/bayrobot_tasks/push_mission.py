@@ -89,14 +89,17 @@ DOOR_Y = 1.72                        # plate's y when parked as the door, just b
 
 
 def wrap(a):
+    """Angle a brought into -pi..pi."""
     return math.atan2(math.sin(a), math.cos(a))
 
 
 def unit(h):
+    """Unit vector along heading h."""
     return np.array([math.cos(h), math.sin(h)])
 
 
 def heading(a, b):
+    """Heading from point a to point b."""
     return math.atan2(b[1] - a[1], b[0] - a[0])
 
 
@@ -135,10 +138,12 @@ def colour_at(img, b, d):
 
 
 def kind(key):
+    """'large' or 'small', from an object's key."""
     return 'large' if key.startswith('large') else 'small'
 
 
 def in_bay(p, r):
+    """True if an object of radius r at p is wholly inside the bay."""
     return abs(p[0]) <= BAY_HW - r and p[1] - r >= STRIP_IN and p[1] + r <= BAY_BACK
 
 
@@ -148,6 +153,7 @@ def at_bay(p):
 
 
 def world_to_map(pts, start):
+    """World points as map-frame points; the map frame starts at the robot's start pose."""
     sx, sy, syaw = start
     d = np.atleast_2d(pts) - (sx, sy)
     c, s = math.cos(syaw), math.sin(syaw)
@@ -155,6 +161,7 @@ def world_to_map(pts, start):
 
 
 def map_to_world(pts, start):
+    """Map-frame points as world points."""
     sx, sy, syaw = start
     p = np.atleast_2d(pts)
     c, s = math.cos(syaw), math.sin(syaw)
@@ -165,11 +172,13 @@ class Clearance:
     """Free distance at world points: to the map's walls, pillars and bay, and to the objects."""
 
     def __init__(self, free, res, origin, start):
+        """free: the map's free cells; res: cell size; origin: the map's corner; start: the robot's start pose."""
         self.dist = distance_transform_edt(free) * res
         self.res, self.origin, self.start = res, np.asarray(origin, float), start
         self.objects = {}            # key -> (x, y, r)
 
     def __call__(self, pts, ignore=()):
+        """Free distance at each of pts, leaving out the objects named in ignore."""
         pts = np.atleast_2d(np.asarray(pts, float))
         cell = np.floor((world_to_map(pts, self.start) - self.origin) / self.res).astype(int)
         h, w = self.dist.shape
@@ -182,9 +191,11 @@ class Clearance:
         return d
 
     def point(self, p, gap, ignore=()):
+        """True if p is at least gap clear."""
         return bool(self(p, ignore)[0] >= gap)
 
     def line(self, a, b, gap, ignore=()):
+        """True if every point from a to b is at least gap clear."""
         n = max(2, int(math.dist(a, b) / 0.05) + 1)
         return bool((self(np.linspace(a, b, n), ignore) >= gap).all())
 
@@ -242,7 +253,9 @@ def parked(clr, base, h, ignore):
 
 
 class Mission(Node):
+    """The whole task: find the three objects, deliver them, park in the bay's opening."""
     def __init__(self):
+        """Set up the publishers, the inputs, the Nav2 clients and what the mission remembers."""
         super().__init__('push_mission')
         self.start = (self.declare_parameter('start_x', 0.0).value,
                       self.declare_parameter('start_y', -2.47).value,
@@ -271,11 +284,13 @@ class Mission(Node):
 
     # ---- inputs -------------------------------------------------------------------
     def on_map(self, m):
+        """Build the clearance map from the saved map."""
         grid = np.array(m.data, dtype=np.int16).reshape(m.info.height, m.info.width)
         self.clr = Clearance(grid == 0, m.info.resolution,
                              (m.info.origin.position.x, m.info.origin.position.y), self.start)
 
     def on_objects(self, msg):
+        """Keep the detector's sightings, in world coordinates, with their time."""
         if not msg.objects:
             dets = []
         else:
@@ -284,9 +299,11 @@ class Mission(Node):
         self.scans.append((Time.from_msg(msg.header.stamp).nanoseconds * 1e-9, dets))
 
     def now(self):
+        """Sim time in seconds."""
         return self.get_clock().now().nanoseconds * 1e-9
 
     def wait(self, sec):
+        """Wait sec seconds of sim time."""
         t = self.now()
         while self.now() - t < sec:
             time.sleep(0.02)
@@ -305,10 +322,12 @@ class Mission(Node):
         return x, y, wrap(yaw + self.start[2])
 
     def log(self, text):
+        """Print a line to the terminal."""
         self.get_logger().info(text)
 
     # ---- driving ------------------------------------------------------------------
     def send(self, v, w):
+        """Send one speed command: v forward (m/s), w turning (rad/s)."""
         m = TwistStamped()
         m.header.stamp = self.get_clock().now().to_msg()
         m.header.frame_id = 'base_footprint'
@@ -316,12 +335,14 @@ class Mission(Node):
         self.cmd.publish(m)
 
     def stop(self):
+        """Stop the wheels and wait for the robot to settle."""
         for _ in range(5):
             self.send(0.0, 0.0)
             time.sleep(0.05)
         self.wait(0.3)
 
     def turn_to(self, h, w=0.8):
+        """Turn on the spot to heading h, at w rad/s at most."""
         t_end = self.now() + 20.0
         while self.now() < t_end:
             err = wrap(h - self.pose()[2])
@@ -371,6 +392,7 @@ class Mission(Node):
         self.stop()
 
     def back(self, dist, v=0.15):
+        """Reverse dist metres in a straight line."""
         self.drive(self.pose()[2], [(dist, -v)])
 
     def go_to(self, p, h, fine=True, face=None):
@@ -465,6 +487,7 @@ class Mission(Node):
                 and self.clr((g[0] / g[3], g[1] / g[3]), self.clr.objects)[0] >= 0.08]  # not hugging a wall
 
     def set_objs(self):
+        """Put the known objects on the clearance map, except those already at the bay."""
         self.clr.objects = {k: (p[0], p[1], RADIUS[kind(k)]) for k, p in self.objs.items()
                             if not at_bay(p)}
 
@@ -563,6 +586,7 @@ class Mission(Node):
         return plan
 
     def arms(self, pose, sec=2.0):
+        """Send the arms to a pose and wait sec for them to get there."""
         self.arm_cmd.publish(Float64MultiArray(data=[float(v) for v in pose]))
         self.wait(sec)
 
@@ -798,6 +822,7 @@ class Mission(Node):
 
     # ---- the mission --------------------------------------------------------------
     def run(self):
+        """The mission from start to finish; logs what went in."""
         self.log('waiting for the map, AMCL, Nav2 and the detector')
         while self.clr is None or not self.scans:
             time.sleep(0.2)
@@ -836,6 +861,7 @@ class Mission(Node):
 
 
 def main(args=None):
+    """Spin the node in a background thread and run the mission in this one."""
     rclpy.init(args=args)
     node = Mission()
     ex = MultiThreadedExecutor()

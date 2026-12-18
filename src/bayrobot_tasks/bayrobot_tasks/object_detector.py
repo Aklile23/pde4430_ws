@@ -80,7 +80,9 @@ def fit_object(pts, origin, step):
 
 
 class ObjectDetector(Node):
+    """Publishes the objects each LiDAR scan sees that are not on the map."""
     def __init__(self):
+        """Read the parameters and set up the map, scan and TF inputs and the two outputs."""
         super().__init__('object_detector')
         self.wall_margin = self.declare_parameter('wall_margin', 0.15).value   # m, covers localisation error
         self.gap = self.declare_parameter('cluster_gap', 0.15).value           # m between points of one object
@@ -97,12 +99,14 @@ class ObjectDetector(Node):
         self.markers = self.create_publisher(MarkerArray, '/objects_markers', 10)
 
     def on_map(self, m):
+        """Keep the map as a mask of the cells that are a wall or close to one."""
         grid = np.array(m.data, dtype=np.int16).reshape(m.info.height, m.info.width)
         margin = max(1, round(self.wall_margin / m.info.resolution))
         self.map = (m.header.frame_id, m.info, wall_mask(grid, margin))
         self.get_logger().info(f'map {m.info.width}x{m.info.height} received')
 
     def on_scan(self, scan):
+        """Try the scan kept from last time, then this one."""
         if self.map is None:
             return
         # The odometry transform for a scan's time usually arrives just after the scan, so a
@@ -113,6 +117,7 @@ class ObjectDetector(Node):
         self.process(scan, retry=True)
 
     def process(self, scan, retry):
+        """Place the scan on the map, drop the points on walls, group the rest and publish them."""
         frame, info, blocked = self.map
         try:
             # no timeout: waiting here would block the TF callbacks on this same thread
@@ -147,6 +152,7 @@ class ObjectDetector(Node):
         self.publish(found, frame, scan.header.stamp)
 
     def publish(self, found, frame, stamp):
+        """Send the objects on /objects and as RViz markers."""
         arr = DetectedObjects()
         arr.header.frame_id = frame
         arr.header.stamp = stamp
@@ -167,6 +173,7 @@ class ObjectDetector(Node):
 
 
 def main(args=None):
+    """Run the detector until Ctrl-C."""
     rclpy.init(args=args)
     node = ObjectDetector()
     try:

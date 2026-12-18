@@ -28,6 +28,7 @@ from launch_ros.actions import Node
 
 
 def generate_launch_description():
+    """Start Nav2 (map server, AMCL and navigation) with the saved map, and RViz."""
     pkg = get_package_share_directory('bayrobot_navigation')
     nav2_bringup = get_package_share_directory('nav2_bringup')
     maps_dir = os.path.join(pkg, 'maps', '')

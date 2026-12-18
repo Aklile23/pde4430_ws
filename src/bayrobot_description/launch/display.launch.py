@@ -12,6 +12,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
+    """Start robot_state_publisher, the joint slider window and RViz."""
     pkg = get_package_share_directory('bayrobot_description')
     xacro_file = os.path.join(pkg, 'urdf', 'bayrobot.urdf.xacro')
     rviz_config = os.path.join(pkg, 'rviz', 'display.rviz')
