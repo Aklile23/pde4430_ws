@@ -79,6 +79,7 @@ FOOT = [(0.11, 0.25), (0.11, -0.25), (-0.38, -0.25), (-0.38, 0.25)]
 CAGED = [(0.72, 0.12), (0.63, 0.27), (0.45, 0.37), (-0.38, 0.37),
          (-0.38, -0.37), (0.45, -0.37), (0.63, -0.27), (0.72, -0.12)]
 TRAPPED = [(0.53, 0.26), (0.53, -0.26), (-0.38, -0.26), (-0.38, 0.26)]
+FUNNELED = [(0.59, 0.42), (0.59, -0.42), (0.11, -0.27), (-0.38, -0.26), (-0.38, 0.26), (0.11, 0.27)]   # arms open as FUNNEL
 CAM_X, CAM_FOV = -0.13, 1.4          # camera behind base_footprint, its horizontal view (rad), as in the URDF
 CARRY_Y = 2.05                       # large sphere's centre when parked: wholly past the strip, clear of the small ones
 DOOR_Y = 1.72                        # plate's y when parked as the door, just behind the large sphere
@@ -200,11 +201,23 @@ def fits(clr, base, h, ignore=(), poly=FOOT, gap=0.05):
     return bool((clr(outline_pts(poly, base, h), ignore) >= gap).all())
 
 
-def cage_heading(b, clr, ignore, first=None, ahead=IN_CAGE, outline=CAGED, stand=STAND):
+def funnel_room(clr, base, h, b, ahead, ignore):
+    """True if, at base facing h, the arms have room to unfold and then stay clear, open, from
+    there to 10 cm past the catch of the object at b."""
+    u = unit(h)
+    end = b - (ahead - 0.1) * u
+    hinges = [base + 0.10 * u + s * 0.23 * np.array([-u[1], u[0]]) for s in (1, -1)]
+    return (all(clr.point(p, ARM_SWEEP, ignore) for p in hinges)
+            and all(fits(clr, p, h, ignore, FUNNELED, 0.10) for p in (base, (base + end) / 2, end)))
+
+
+def cage_heading(b, clr, ignore, first=None, ahead=IN_CAGE, outline=CAGED, stand=STAND, funnel=False):
     """Heading for caging the large sphere (or trapping a small object) at b, or None. Prefer
     first (default: facing the bay, so the carry starts straight), then up to 180 deg either side.
     The robot must fit behind it, the arms need room to unfold there, and the caged outline must
-    fit where it is. stand: the gap between plate and object where the robot stops to unfold."""
+    fit where it is. stand: the gap between plate and object where the robot stops to unfold.
+    funnel: the open arms must also clear everything from there to 10 cm past the catch (an arm
+    caught a pillar 0.56 m from the small sphere and the wheels slipped, seed 17, 18 Dec)."""
     first = heading(b, OPEN) if first is None else first
     for turn in [0.0] + [s * math.radians(d) for d in range(30, 181, 30) for s in (1, -1)]:
         h = wrap(first + turn)
@@ -212,7 +225,8 @@ def cage_heading(b, clr, ignore, first=None, ahead=IN_CAGE, outline=CAGED, stand
         base = b - (ahead + stand) * u
         hinges = [base + 0.10 * u + s * 0.23 * np.array([-u[1], u[0]]) for s in (1, -1)]
         if (fits(clr, base, h, ignore) and all(clr.point(p, ARM_SWEEP, ignore) for p in hinges)
-                and fits(clr, b - ahead * u, h, ignore, outline, 0.03)):
+                and fits(clr, b - ahead * u, h, ignore, outline, 0.03)
+                and (not funnel or funnel_room(clr, base, h, b, ahead, ignore))):
             return h
     return None
 
@@ -305,13 +319,13 @@ class Mission(Node):
             time.sleep(0.05)
         self.wait(0.3)
 
-    def turn_to(self, h):
+    def turn_to(self, h, w=0.8):
         t_end = self.now() + 20.0
         while self.now() < t_end:
             err = wrap(h - self.pose()[2])
             if abs(err) < 0.025:
                 break
-            self.send(0.0, math.copysign(max(0.15, min(0.8, 1.5 * abs(err))), err))
+            self.send(0.0, math.copysign(max(0.15, min(w, 1.5 * abs(err))), err))
             time.sleep(0.05)
         self.stop()
 
@@ -357,10 +371,13 @@ class Mission(Node):
     def back(self, dist, v=0.15):
         self.drive(self.pose()[2], [(dist, -v)])
 
-    def go_to(self, p, h, fine=True):
+    def go_to(self, p, h, fine=True, face=None):
         """Nav2 to 0.3 m behind (p, h), as Nav2 gives up close to an object, then (if fine) drive
         the rest and line up exactly with short straight moves. Not fine: stop 0.3 m short, as Nav2
-        left it (no extra turns: the caller turns once itself)."""
+        left it (no extra turns: the caller turns once itself). face: carrying, first turn (at
+        this rate, rad/s) to face along Nav2's planned path. When Nav2 itself turns on the spot
+        with the bigger outline, its controller sees a collision and gives up (seeds 17 and 31,
+        18 Dec)."""
         g = PoseStamped()
         g.header.frame_id = 'map'
         pre = np.asarray(p) - RUN_IN * unit(h)
@@ -372,6 +389,17 @@ class Mission(Node):
         g.pose.orientation.w = math.cos((h - self.start[2]) / 2)
         x, y, _ = self.pose()
         if math.dist((x, y), p) > 0.3:
+            path = self.nav.getPath(g, g) if face else None     # planned from where the robot is
+            if path is not None and path.poses:
+                pts = map_to_world([(q.pose.position.x, q.pose.position.y) for q in path.poses], self.start)
+                ahead = [q for q in pts if math.dist(q, (x, y)) > 0.5]
+                # No room to turn with the arms out (an arm hit a pillar, 18 Dec): back out the way it came in
+                for _ in range(5):
+                    if self.clr.point(np.array(self.pose()[:2]), self.reach + 0.05):
+                        break
+                    self.back(0.1)
+                if ahead:
+                    self.turn_to(heading(self.pose()[:2], ahead[0]), face)
             self.nav.goToPose(g)
             t0, close = self.now(), False
             while not self.nav.isTaskComplete():
@@ -546,6 +574,7 @@ class Mission(Node):
         goal let the caged ball out past a forearm (seeds 7 and 11, 15 Dec). A trapped small
         object is held tighter, so it goes faster."""
         on = outline is not None
+        self.reach = max(math.hypot(*q) for q in (outline if on else FOOT))   # what a turn on the spot sweeps
         speed = 0.25 if outline is TRAPPED else 0.15 if on else 0.3
         poly = Polygon(points=[Point32(x=float(x), y=float(y)) for x, y in (outline if on else FOOT)])
         for p in self.foot_pubs:
@@ -582,7 +611,10 @@ class Mission(Node):
             if not self.find(key):
                 self.log('cannot find the large sphere')
                 return False
-            h = cage_heading(self.objs[key], self.clr, (key,))
+            # Facing the carry's first stop, so the carry starts straight: a turn on the spot
+            # near the arena centre let the ball roll out of the cage (seed 962, 18 Dec)
+            b = self.objs[key]
+            h = cage_heading(b, self.clr, (key,), heading(b, (0.0, self.line_up_y(key))))
             if h is None:
                 self.log(f'no room to cage the large sphere at ({self.objs[key][0]:+.2f}, {self.objs[key][1]:+.2f})')
                 return False
@@ -661,8 +693,9 @@ class Mission(Node):
                 return False
             x, y, _ = self.pose()
             b = self.objs[key]
-            # stand: the furthest Nav2 leaves it
-            h = cage_heading(b, self.clr, (key,), heading((x, y), b), IN_TRAP, TRAPPED, NEAR + 0.25 - IN_TRAP)
+            # stand: the furthest Nav2 leaves it. Near a wall the open arms never clear: then without that check
+            room = (b, self.clr, (key,), heading((x, y), b), IN_TRAP, TRAPPED, NEAR + 0.25 - IN_TRAP)
+            h = cage_heading(*room, funnel=True) or cage_heading(*room)
             if h is None:
                 self.log(f'no room to trap {key} at ({b[0]:+.2f}, {b[1]:+.2f})')
                 return False
@@ -670,6 +703,10 @@ class Mission(Node):
             if not self.go_to(b - (NEAR - RUN_IN) * unit(h), h, fine=False):
                 return False
             x, y, _ = self.pose()
+            if not funnel_room(self.clr, np.array((x, y)), heading((x, y), b), b, IN_TRAP, (key,)):
+                self.log(f'no room for the arms here; lining up behind {key}')   # to the checked spot exactly
+                self.go_to(b - (IN_TRAP + room[-1]) * unit(h), h)
+                x, y, _ = self.pose()
             self.turn_to(heading((x, y), b))         # face it before the arms open: side-on, an arm knocks it away
             self.arms(FUNNEL)
             self.refresh(key)
@@ -701,7 +738,7 @@ class Mission(Node):
         start = np.array((0.0, LET_GO_Y - 0.6))
         # Nav2 stops 25 cm out from 0.9 m short of the door, then one turn and a gentle curve
         # onto the centre line: the folded robot is 0.50 m wide in the 1.0 m opening
-        if not self.go_to(start, math.pi / 2, fine=False):
+        if not self.go_to(start, math.pi / 2, fine=False, face=0.8):   # the trap holds through spins
             self.arms(FUNNEL)
             self.back(0.4)
             self.arms(FOLDED)
@@ -727,7 +764,11 @@ class Mission(Node):
         gets past, and if the ball rolls back out it stops on the plate, still wholly in."""
         self.clr.objects.pop('large', None)
         self.carrying(CAGED)
-        if not self.go_to(np.array((0.0, self.line_up_y('large'))), math.pi / 2):
+        ok = self.go_to(np.array((0.0, self.line_up_y('large'))), math.pi / 2, face=0.5)   # faster, the ball slips out
+        if not ok or not self.caged():
+            self.log('the large sphere is not in the cage any more')
+            self.arms(FOLDED)
+            self.carrying(None)
             return False
         self.drive(math.pi / 2, [(CARRY_Y - IN_CAGE - self.pose()[1], 0.1)])
         self.arms(FUNNEL)
@@ -779,10 +820,14 @@ class Mission(Node):
             name = k if cyl is None else 'cylinder' if k == cyl else 'small sphere'
             deep = SPHERE_IN if 'in' in results.values() else CYL_IN
             results[name] = 'in' if self.trap_small(k) and self.carry_small(k, deep) else 'fail'
-        if 'large' in self.objs and self.cage_large() and self.carry_large():
-            results['large sphere'] = 'carried in'
-        else:
-            results['large sphere'] = 'fail'
+        results['large sphere'] = 'fail'
+        for _ in range(3):                           # lost on the way: find it and cage it again
+            if 'large' not in self.objs or not self.cage_large():
+                break
+            if self.carry_large():
+                results['large sphere'] = 'carried in'
+                break
+        if results['large sphere'] == 'fail':
             self.guard()
         self.log(f'done in {self.now() - t_start:.0f} s: ' +
                  ', '.join(f'{k} {v}' for k, v in results.items()))
