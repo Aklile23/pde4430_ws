@@ -750,8 +750,9 @@ class Mission(Node):
         self.arms(RELEASE)
         self.arms(FOLDED)
         self.carrying(None)
-        self.drive(math.pi / 2, [(deep - RADIUS['small'] - FACE - self.pose()[1], 0.15)])
-        self.back(self.pose()[1] - 1.0, 0.15)
+        d = deep - RADIUS['small'] - FACE - self.pose()[1]
+        self.drive(math.pi / 2, [(d - 0.15, 0.3), (0.15, 0.15)])     # slow for the end: no overshoot into the back wall
+        self.back(self.pose()[1] - 1.0, 0.3)
         self.objs[key] = np.array((self.pose()[0], deep))
         self.log(f'carried {key} into the bay, pushed to y {deep:.2f}')
         return True
@@ -769,7 +770,8 @@ class Mission(Node):
             self.arms(FOLDED)
             self.carrying(None)
             return False
-        self.drive(math.pi / 2, [(CARRY_Y - IN_CAGE - self.pose()[1], 0.1)])
+        d = CARRY_Y - IN_CAGE - self.pose()[1]
+        self.drive(math.pi / 2, [(d - 0.15, 0.2), (0.15, 0.1)])
         self.arms(FUNNEL)
         self.back(self.pose()[1] + FACE - DOOR_Y, 0.05)
         self.log('carried the large sphere into the bay, let go; parked as the door')
