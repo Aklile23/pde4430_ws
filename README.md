@@ -88,7 +88,7 @@ Nav2 normally keeps away from obstacles, so while carrying, the object is treate
 
 It only uses the LiDAR, the camera, the map and its own position. It never reads where the objects really are in the simulator.
 
-## How it is built
+## Design and architecture
 
 Two nodes are mine, both in `bayrobot_tasks`. Everything else is standard ROS 2 that I configured.
 
@@ -99,6 +99,10 @@ Gazebo --/scan, /camera/image, /clock--> ROS
                                                     |        --/arm_controller/commands--> arms
                                                     +------- goals and paths <--> Nav2
 ```
+
+The node graph while the mission is running, taken from `rqt_graph` and cut down to the main nodes and topics. Nav2's internal topics are left out. My nodes are in blue; `push_mission_nav` is the part of `push_mission` that talks to Nav2.
+
+![rqt graph](docs/rqt_graph.png)
 
 ### Nodes
 
