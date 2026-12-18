@@ -102,7 +102,7 @@ Gazebo --/scan, /camera/image, /clock--> ROS
 
 The node graph while the mission is running, taken from `rqt_graph` and cut down to the main nodes and topics. Nav2's internal topics are left out. My nodes are in blue; `push_mission_nav` is the part of `push_mission` that talks to Nav2.
 
-![rqt graph](docs/rqt_graph.png)
+![rqt graph](docs/rqt_graph.svg)
 
 ### Nodes
 
