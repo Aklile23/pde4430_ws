@@ -8,19 +8,21 @@ position from AMCL (map -> base_footprint), free space from /map, and colours fr
 /camera/image.
 
 How each object is moved:
-  small     the small sphere and the cylinder are trapped in the arms: the robot drives up to it
-            from its own side, opens the arms as a funnel, creeps on and closes them on the move
-            (arms angled in, forearms bent out), checks with the LiDAR that it is there, and
-            carries it on Nav2 to the bay's centre line and straight in. It lets go with the forearm
-            tips just off the back wall, backs out, folds the arms and pushes it on with the plate:
-            the cylinder to the back wall, the sphere up against the cylinder (tested 18 Dec).
+  small     the small sphere and the cylinder are trapped in the arms: the robot stops short of
+            it on a side where the open arms have room, faces it, opens the arms as a funnel,
+            creeps on and closes them on the move (arms angled in, forearms bent out), checks
+            with the LiDAR that it is there, and carries it on Nav2 to just short of the bay's
+            opening. There it lines up on the centre line, lets go before the line, folds the
+            arms and pushes it in with the plate in one go: the cylinder to the back wall, the
+            sphere to just inside (tested 18 Dec).
   which is which: the large sphere is the wide one. The small sphere and the cylinder look the
             same to the LiDAR, so the robot turns to each and the camera checks the colour: red is
             the sphere, green the cylinder. The cylinder goes in first, to the back.
   large     is caged: the arms close around it (forearms across its front) and the robot carries
             it on Nav2 to the bay's centre line and straight into the bay, lets go and backs off a
-            little, staying as the bay's door. Caged, it holds through turns and stops (tested
-            15 Dec). If it cannot be caged the robot sweeps the lane and parks as the door anyway.
+            little, staying as the bay's door. If the ball gets away on the way the robot
+            catches it again. If it cannot be caged the robot sweeps the lane and parks as the
+            door anyway.
 Order: cylinder, small sphere, large sphere. A sphere never quite stops at the back wall: with
 no rolling resistance it slowly rolls back out (seen in tests). So the run ends with the robot
 in the opening as its door.
@@ -213,7 +215,7 @@ def funnel_room(clr, base, h, b, ahead, ignore):
 
 def cage_heading(b, clr, ignore, first=None, ahead=IN_CAGE, outline=CAGED, stand=STAND, funnel=False):
     """Heading for caging the large sphere (or trapping a small object) at b, or None. Prefer
-    first (default: facing the bay, so the carry starts straight), then up to 180 deg either side.
+    first (default: facing the bay), then up to 180 deg either side.
     The robot must fit behind it, the arms need room to unfold there, and the caged outline must
     fit where it is. stand: the gap between plate and object where the robot stops to unfold.
     funnel: the open arms must also clear everything from there to 10 cm past the catch (an arm
@@ -255,7 +257,6 @@ class Mission(Node):
         self.scans = deque(maxlen=300)       # (time, [(x, y, r)]) in the world frame
         self.clr = None
         self.objs = {}                       # key -> np.array([x, y])
-        self.rolled = set()                  # spheres pushed so far (they may have rolled anywhere)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
                              reliability=ReliabilityPolicy.RELIABLE)
         self.create_subscription(OccupancyGrid, '/map', self.on_map, latched)
@@ -468,15 +469,13 @@ class Mission(Node):
 
     def refresh(self, moved=None):
         """Update each known object from a fresh look; returns the keys seen. Objects match
-        sightings within 0.7 m. The one just pushed (moved) may have rolled anywhere: it takes the
-        nearest other sighting of its size, if it is a sphere, that is clear of every other known object. Anything
+        sightings of their size within 0.7 m; the one being handled (moved) picks last. Anything
         out of sight keeps its last place (a far sighting may be a wall corner or another object)."""
         dets, seen = self.look(), set()
         for k, p in [(k, p) for k, p in self.objs.items() if k != moved] + (
                 [(moved, self.objs[moved])] if moved in self.objs else []):
             c = [d for d in dets if (d[2] >= LARGE_MIN_R) == (kind(k) == 'large')
-                 and (math.hypot(d[0] - p[0], d[1] - p[1]) < 0.7 or k == moved and k in self.rolled and all(
-                     math.hypot(d[0] - q[0], d[1] - q[1]) > 0.7 for o, q in self.objs.items() if o != k))]
+                 and math.hypot(d[0] - p[0], d[1] - p[1]) < 0.7]
             if c:
                 d = min(c, key=lambda d: math.hypot(d[0] - p[0], d[1] - p[1]))
                 self.objs[k] = np.array(d[:2])
