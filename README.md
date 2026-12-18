@@ -1,5 +1,7 @@
 # pde4430_ws
 
+Aklile Mengiste, M01151914
+
 PDE4430 Mobile Robotics coursework 2026-27. A robot that finds three objects in the `assessment_bay` arena and pushes them into the loading bay by itself.
 
 This is a ROS 2 Jazzy workspace. [Plan.md](Plan.md) is my first plan from the start of the project. The robot changed a lot since then, this README describes what it does now.
@@ -22,7 +24,7 @@ It's the course PushBot with a flat plate on the front and an arm with an elbow 
 
 The base robot, wheels, LiDAR and drive settings come from the course `pde4430-pushbot` materials.
 
-What I tried before this:
+Tried before this:
 - flap arms first, then elbow arms on the chassis. I thought the ball slipped out of them on turns, so I dropped them. Later I found that was a mistake in my test.
 - a V-shaped nose. The spheres rolled out of it to the side.
 - a flat plate that aims the balls at the bay. It worked for the small objects but the big sphere usually didn't go in, and the balls slowly roll back out of the bay.
@@ -85,6 +87,46 @@ ros2 launch bayrobot_navigation slam.launch.py                              # ma
 Nav2 normally keeps away from obstacles, so while carrying, the object is treated as part of the robot.
 
 It only uses the LiDAR, the camera, the map and its own position. It never reads where the objects really are in the simulator.
+
+## How it is built
+
+Two nodes are mine, both in `bayrobot_tasks`. Everything else is standard ROS 2 that I configured.
+
+```
+Gazebo --/scan, /camera/image, /clock--> ROS
+                                           |
+/scan + /map --> object_detector --/objects--> push_mission --/cmd_vel--------------> wheels
+                                                    |        --/arm_controller/commands--> arms
+                                                    +------- goals and paths <--> Nav2
+```
+
+### Nodes
+
+| Node | Reads | Publishes |
+|---|---|---|
+| `object_detector` | `/scan` (`LaserScan`), `/map` (`OccupancyGrid`), TF map → lidar | `/objects` (`bayrobot_interfaces/DetectedObjects`), `/objects_markers` (`MarkerArray`, for RViz) |
+| `push_mission` | `/objects`, `/scan`, `/map`, `/camera/image` (`Image`), TF map → base | `/cmd_vel` (`TwistStamped`), `/arm_controller/commands` (`Float64MultiArray`), `/local_costmap/footprint` and `/global_costmap/footprint` (`Polygon`) |
+
+`object_detector` compares every scan with the saved map. The map was made with no objects in the arena, so scan points on free floor must be an object. It groups them and fits a circle to each group.
+
+`push_mission` is the whole task: search, colour check, trap or cage, carry, push in. It sends goals to Nav2 through `nav2_simple_commander` and drives the last part of every move itself with `/cmd_vel`.
+
+### Message
+
+`/objects` uses my own message, `bayrobot_interfaces/DetectedObjects`: a header and a list of `DetectedObject`, each with `x`, `y` and `radius`. The mission needs the radius to tell the big sphere from the small objects, and a standard pose has no place for it.
+
+### ROS 2 packages used and why
+
+| What | Why |
+|---|---|
+| `ros_gz_bridge` | brings the LiDAR, the camera and the clock from Gazebo into ROS. Only sensors, no object positions. |
+| `ros2_control` (`diff_drive_controller`, `arm_controller`, `joint_state_broadcaster`) | drives the wheels from `/cmd_vel`, gives `/odom`, and moves the four arm joints to the angles I send. |
+| `slam_toolbox` | used once to make the map of the empty arena. Not running during the mission. |
+| `map_server` + AMCL | AMCL gives the robot its position on the map from the LiDAR. The detector and the mission both need it to know where things are. |
+| Nav2 (planner, Regulated Pure Pursuit controller, costmaps) | plans a path around the pillars and follows it. The objects are in random places with pillars in between, so I did not want to write path planning myself. |
+| Nav2 collision monitor | stops the robot before it hits something. It is switched off while carrying, because the carried object is inside the robot's outline. |
+
+Nav2 only does the long drives. It cannot drive up to an object, because it sees the object as an obstacle, so the catch and the push into the bay are my own straight-line driving in `push_mission`.
 
 ## Problems
 
