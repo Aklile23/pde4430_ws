@@ -10,7 +10,7 @@ import numpy as np
 from scipy.ndimage import distance_transform_edt
 
 OPEN = np.array([0.0, 1.6])          # middle of the bay opening
-STRIP_IN, BAY_HW, BAY_BACK = 1.65, 0.5, 2.8   # in once wholly past y 1.65, between x +-0.5, before y 2.8
+BAY_HW = 0.5                         # half the bay's width
 FACE = 0.11                          # front plate ahead of base_footprint
 STAND = 0.25                         # gap between plate and object before a push: the front corners turn within 0.27 m
 RADIUS = {'large': 0.30, 'small': 0.10}
@@ -98,11 +98,6 @@ def kind(key):
     return 'large' if key.startswith('large') else 'small'
 
 
-def in_bay(p, r):
-    """True if an object of radius r at p is wholly inside the bay."""
-    return abs(p[0]) <= BAY_HW - r and p[1] - r >= STRIP_IN and p[1] + r <= BAY_BACK
-
-
 def at_bay(p):
     """In the bay or its mouth: the next object or the parked robot pushes it deeper."""
     return abs(p[0]) < BAY_HW and p[1] > OPEN[1] - 0.3
@@ -150,17 +145,12 @@ class Clearance:
         """True if p is at least gap clear."""
         return bool(self(p, ignore)[0] >= gap)
 
-    def line(self, a, b, gap, ignore=()):
-        """True if every point from a to b is at least gap clear."""
-        n = max(2, int(math.dist(a, b) / 0.05) + 1)
-        return bool((self(np.linspace(a, b, n), ignore) >= gap).all())
 
-
-def outline_pts(poly, base, h, step=0.05):
-    """Points every step along the outline poly (robot frame) placed at base facing h."""
+def outline_pts(poly, base, h):
+    """Points every 5 cm along the outline poly (robot frame) placed at base facing h."""
     pts = []
     for a, b in zip(poly, poly[1:] + poly[:1]):
-        n = max(2, int(math.dist(a, b) / step) + 1)
+        n = max(2, int(math.dist(a, b) / 0.05) + 1)
         pts.append(np.linspace(a, b, n))
     c, s = math.cos(h), math.sin(h)
     return np.concatenate(pts) @ np.array([[c, s], [-s, c]]) + base
@@ -199,10 +189,3 @@ def cage_heading(b, clr, ignore, first=None, ahead=IN_CAGE, outline=CAGED, stand
                 and (not funnel or funnel_room(clr, base, h, b, ahead, ignore))):
             return h
     return None
-
-
-def parked(clr, base, h, ignore):
-    """True if the robot fits at base facing h, and can get there: either straight in from RUN_IN
-    further back, or by turning on the spot there (its corners sweep a 0.46 m circle)."""
-    return fits(clr, base, h, ignore) and (fits(clr, base - RUN_IN * unit(h), h, ignore)
-                                           or clr.point(base, 0.47, ignore))

@@ -52,7 +52,6 @@ class Robot(Node):
         self.create_subscription(LaserScan, '/scan', lambda m: setattr(self, 'laser', m), 10)
         self.create_subscription(Image, '/camera/image', lambda m: setattr(self, 'image', (self.now(), m)), 1)
         self.nav = BasicNavigator('push_mission_nav')
-        self.short = 0.0                     # how far short of its pose the last go_to stopped
 
     # ---- inputs -------------------------------------------------------------------
     def on_map(self, m):
@@ -179,7 +178,6 @@ class Robot(Node):
         pre = np.asarray(p) - RUN_IN * unit(h)
         if not fits(self.clr, pre, h):              # against a wall: Nav2 goes to the pose itself
             pre = np.asarray(p, float)
-        self.short = math.dist(pre, p)
         g.pose.position.x, g.pose.position.y = (float(v) for v in world_to_map(pre, self.start)[0])
         g.pose.orientation.z = math.sin((h - self.start[2]) / 2)
         g.pose.orientation.w = math.cos((h - self.start[2]) / 2)
@@ -237,10 +235,10 @@ class Robot(Node):
         return True
 
     # ---- arms and carrying --------------------------------------------------------
-    def arms(self, pose, sec=2.0):
-        """Send the arms to a pose and wait sec for them to get there."""
+    def arms(self, pose):
+        """Send the arms to a pose and wait 2 s for them to get there."""
         self.arm_cmd.publish(Float64MultiArray(data=[float(v) for v in pose]))
-        self.wait(sec)
+        self.wait(2.0)
 
     def carrying(self, outline):
         """Tell Nav2 about a caged or trapped object (outline, or None when it is gone): the robot's
