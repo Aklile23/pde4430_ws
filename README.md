@@ -115,6 +115,8 @@ The node graph while the mission is running, taken from `rqt_graph` and cut down
 
 `push_mission` is the whole task: search, colour check, trap or cage, carry, push in. It sends goals to Nav2 through `nav2_simple_commander` and drives the last part of every move itself with `/cmd_vel`.
 
+Its code is in three files: `geometry.py` has the arena's sizes, the arm poses and the checks for room around an object, `robot.py` has what the robot can do (driving, Nav2 goals, the arms), and `push_mission.py` is the task itself.
+
 ### Message
 
 `/objects` uses my own message, `bayrobot_interfaces/DetectedObjects`: a header and a list of `DetectedObject`, each with `x`, `y` and `radius`. The mission needs the radius to tell the big sphere from the small objects, and a standard pose has no place for it.
