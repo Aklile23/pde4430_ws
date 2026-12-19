@@ -34,6 +34,7 @@ IN_CAGE = FACE + 0.30                # large sphere centre ahead of base_footpri
 ARM_SWEEP = 0.6                      # room the arms need around their hinges to unfold
 # Nav2 outlines in base_footprint: arms folded (as nav2_params.yaml) and caged, ball included
 FOOT = [(0.11, 0.25), (0.11, -0.25), (-0.38, -0.25), (-0.38, 0.25)]
+PLAN_FOOT = [(0.30, 0.30), (0.30, -0.30), (-0.38, -0.30), (-0.38, 0.30)]   # what the planner gets when empty: 0.30 m clear all round
 CAGED = [(0.72, 0.12), (0.63, 0.27), (0.45, 0.37), (-0.38, 0.37),
          (-0.38, -0.37), (0.45, -0.37), (0.63, -0.27), (0.72, -0.12)]
 TRAPPED = [(0.53, 0.26), (0.53, -0.26), (-0.38, -0.26), (-0.38, 0.26)]

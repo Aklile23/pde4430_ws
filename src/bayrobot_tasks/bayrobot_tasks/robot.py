@@ -21,8 +21,8 @@ from sensor_msgs.msg import Image, LaserScan
 from std_msgs.msg import Float64MultiArray
 from tf2_ros import Buffer, TransformException, TransformListener
 
-from bayrobot_tasks.geometry import (Clearance, FOOT, RUN_IN, TRAPPED, fits, glide_heading, heading,
-                                     map_to_world, unit, world_to_map, wrap)
+from bayrobot_tasks.geometry import (Clearance, FOOT, PLAN_FOOT, RUN_IN, TRAPPED, fits, glide_heading,
+                                     heading, map_to_world, unit, world_to_map, wrap)
 
 
 class Robot(Node):
@@ -252,9 +252,9 @@ class Robot(Node):
         on = outline is not None
         self.reach = max(math.hypot(*q) for q in (outline if on else FOOT))   # what a turn on the spot sweeps
         speed = 0.25 if outline is TRAPPED else 0.15 if on else 0.3
-        poly = Polygon(points=[Point32(x=float(x), y=float(y)) for x, y in (outline if on else FOOT)])
-        for p in self.foot_pubs:
-            p.publish(poly)
+        for p, empty in zip(self.foot_pubs, (FOOT, PLAN_FOOT)):     # local costmap, then the planner's
+            p.publish(Polygon(points=[Point32(x=float(x), y=float(y))
+                                      for x, y in (outline if on else empty)]))
         for client, params in (
                 (self.monitor, [Parameter('FootprintApproach.enabled', value=not on)]),
                 (self.controller, [Parameter('FollowPath.desired_linear_vel', value=speed),
