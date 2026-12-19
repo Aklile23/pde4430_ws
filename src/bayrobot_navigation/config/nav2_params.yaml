@@ -220,7 +220,7 @@ global_costmap:
       track_unknown_space: true
       # Wider at the front than the real outline, for the planner only: with the real one it keeps
       # the centre just 0.11 m (the plate) from obstacles and plans through gaps the 0.50 m wide
-      # robot cannot pass (stuck between a pillar and the large sphere, seed 46103)
+      # robot cannot pass (stuck between a pillar and the large sphere)
       footprint: "[[0.30, 0.30], [0.30, -0.30], [-0.38, -0.30], [-0.38, 0.30]]"   # PLAN_FOOT in geometry.py
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       # The saved map

@@ -177,7 +177,7 @@ def cage_heading(b, clr, ignore, first=None, ahead=IN_CAGE, outline=CAGED, stand
     The robot must fit behind it, the arms need room to unfold there, and the caged outline must
     fit where it is. stand: the gap between plate and object where the robot stops to unfold.
     funnel: the open arms must also clear everything from there to 10 cm past the catch (an arm
-    caught a pillar 0.56 m from the small sphere and the wheels slipped, seed 17, 18 Dec)."""
+    caught a pillar 0.56 m from the small sphere and the wheels slipped)."""
     first = heading(b, OPEN) if first is None else first
     for turn in [0.0] + [s * math.radians(d) for d in range(10, 181, 10) for s in (1, -1)]:
         h = wrap(first + turn)

@@ -53,13 +53,13 @@ source install/setup.bash
 The quick way: one script that opens the four parts below in four terminal tabs (it needs `gnome-terminal`).
 
 ```bash
-./start.sh                  # ./start.sh random, or ./start.sh random 7, for a random layout
+./start.sh                  # ./start.sh random for a random layout
 ```
 
 Or by hand, each in its own terminal. In every new terminal, go into the `pde4430_ws` folder first and run `source /opt/ros/jazzy/setup.bash` and `source install/setup.bash`.
 
 ```bash
-ros2 launch bayrobot_gazebo sim.launch.py rviz:=false                # add layout:=random seed:=7 for a random layout
+ros2 launch bayrobot_gazebo sim.launch.py rviz:=false                # add layout:=random for a random layout
 ros2 launch bayrobot_navigation navigation.launch.py
 ros2 run bayrobot_tasks object_detector --ros-args -p use_sim_time:=true
 ros2 run bayrobot_tasks push_mission --ros-args -p use_sim_time:=true

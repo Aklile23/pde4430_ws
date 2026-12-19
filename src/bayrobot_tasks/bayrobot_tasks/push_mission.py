@@ -197,7 +197,7 @@ class Mission(Robot):
                 self.log('cannot find the large sphere')
                 return False
             # Facing the carry's first stop, so the carry starts straight: a turn on the spot
-            # near the arena centre let the ball roll out of the cage (seed 962, 18 Dec)
+            # near the arena centre let the ball roll out of the cage
             b = self.objs[key]
             h = cage_heading(b, self.clr, (key,), heading(b, (0.0, self.line_up_y(key))))
             if h is None:
@@ -332,7 +332,7 @@ class Mission(Robot):
         door = np.array((0.0, LET_GO_Y))
         self.turn_to(glide_heading(np.array(self.pose()[:2]), door, math.pi / 2, 0.4)[0])   # one turn, then curve on
         self.glide(door, math.pi / 2, 0.15, 0.4)
-        self.turn_to(math.pi / 2)                    # let go square: 20 deg off, the sphere rolled off the plate (seed 3)
+        self.turn_to(math.pi / 2)                    # let go square: 20 deg off, the sphere rolled off the plate
         self.arms(RELEASE)
         self.arms(FOLDED)
         self.carrying(None)

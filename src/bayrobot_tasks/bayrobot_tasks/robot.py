@@ -171,8 +171,7 @@ class Robot(Node):
         the rest and line up exactly with short straight moves. Not fine: stop 0.3 m short, as Nav2
         left it (no extra turns: the caller turns once itself). face: carrying, first turn (at
         this rate, rad/s) to face along Nav2's planned path. When Nav2 itself turns on the spot
-        with the bigger outline, its controller sees a collision and gives up (seeds 17 and 31,
-        18 Dec)."""
+        with the bigger outline, its controller sees a collision and gives up."""
         g = PoseStamped()
         g.header.frame_id = 'map'
         pre = np.asarray(p) - RUN_IN * unit(h)
@@ -245,7 +244,7 @@ class Robot(Node):
         outline grows to include the arms and the object, and
         the collision monitor (which would see the ball inside the outline and hold the robot
         still) is switched off, and Nav2 slows down: braking at 0.3 m/s while turning 1 rad/s at a
-        goal let the caged ball out past a forearm (seeds 7 and 11, 15 Dec). A trapped small
+        goal let the caged ball out past a forearm. A trapped small
         object is held tighter, so it goes faster."""
         on = outline is not None
         self.reach = max(math.hypot(*q) for q in (outline if on else FOOT))   # what a turn on the spot sweeps
