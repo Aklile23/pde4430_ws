@@ -6,6 +6,10 @@ PDE4430 Mobile Robotics coursework 2026-27. A robot that finds three objects in 
 
 This is a ROS 2 Jazzy workspace. [Plan.md](Plan.md) is my first plan from the start of the project. The robot changed a lot since then, this README describes what it does now.
 
+<a href="https://www.youtube.com/watch?v=uJ2JuRsxV8w"><img src="docs/video.jpg" alt="The video" width="400"></a>
+
+[Click here to watch the video](https://www.youtube.com/watch?v=uJ2JuRsxV8w)
+
 ## Packages
 
 | Package | What it has |
