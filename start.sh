@@ -1,13 +1,12 @@
 #!/bin/bash
-# Start the whole project in four terminal tabs: the sim, Nav2, the object detector and the mission.
+# Start the whole project in four terminal tabs: the sim (with the objects in new random places),
+# Nav2, the object detector and the mission.
 #
-#   ./start.sh                  the fixed layout
-#   ./start.sh random           a new random layout
+#   ./start.sh
 #
 # Each tab waits for the one before it to be ready. Close the tabs (or Ctrl-C in each) to stop.
 
 WS="$(cd "$(dirname "$0")" && pwd)"
-LAYOUT=${1:-fixed}
 LOG=$(mktemp -d)                      # each tab also writes here, so this script can see when it is ready
 
 command -v gnome-terminal > /dev/null || { echo "this script needs gnome-terminal; use the four commands in the README instead"; exit 1; }
@@ -28,8 +27,8 @@ wait_for() {
     echo "$1 is not ready after 2 minutes; look at its tab"; exit 1
 }
 
-echo "starting the sim ($LAYOUT layout)"
-tab "sim" sim "ros2 launch bayrobot_gazebo sim.launch.py rviz:=false layout:=$LAYOUT"
+echo "starting the sim (random layout)"
+tab "sim" sim "ros2 launch bayrobot_gazebo sim.launch.py rviz:=false layout:=random"
 wait_for sim "All three objects spawned" 1
 
 echo "starting Nav2"

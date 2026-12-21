@@ -3,7 +3,7 @@ ros2_control controllers and bridge the clock, LiDAR and camera to ROS 2.
 
     ros2 launch bayrobot_gazebo sim.launch.py
     ros2 launch bayrobot_gazebo sim.launch.py spawn_objects:=false        # empty arena, for mapping
-    ros2 launch bayrobot_gazebo sim.launch.py layout:=random seed:=42     # objects somewhere new
+    ros2 launch bayrobot_gazebo sim.launch.py layout:=random             # objects somewhere new
     ros2 launch bayrobot_gazebo sim.launch.py rviz:=false
     ros2 launch bayrobot_gazebo sim.launch.py headless:=true              # no Gazebo window
     ros2 launch bayrobot_gazebo sim.launch.py render_engine:=ogre         # virtual machines only: breaks the LiDAR here
@@ -44,7 +44,6 @@ def generate_launch_description():
         launch_arguments={
             'spawn_objects': LaunchConfiguration('spawn_objects'),
             'layout': LaunchConfiguration('layout'),
-            'seed': LaunchConfiguration('seed'),
             'render_engine': LaunchConfiguration('render_engine'),
             'headless': LaunchConfiguration('headless'),
         }.items(),
@@ -125,7 +124,6 @@ def generate_launch_description():
         DeclareLaunchArgument('spawn_objects', default_value='true',
                               description='Spawn the three objects (false for mapping)'),
         DeclareLaunchArgument('layout', default_value='fixed', description='fixed or random'),
-        DeclareLaunchArgument('seed', default_value='-1', description='Seed for layout:=random'),
         # ogre2, as in the course pushbot: with ogre (the assessment_bay default)
         # the GPU LiDAR reads its minimum range on every ray on this machine
         DeclareLaunchArgument('render_engine', default_value='ogre2',

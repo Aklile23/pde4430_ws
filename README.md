@@ -50,10 +50,10 @@ source install/setup.bash
 
 ## Run
 
-The quick way: one script that opens the four parts below in four terminal tabs (it needs `gnome-terminal`).
+The quick way: one script that opens the four parts below in four terminal tabs, with the objects in new random places each time (it needs `gnome-terminal`).
 
 ```bash
-./start.sh                  # ./start.sh random for a random layout
+./start.sh
 ```
 
 Or by hand, each in its own terminal. In every new terminal, go into the `pde4430_ws` folder first and run `source /opt/ros/jazzy/setup.bash` and `source install/setup.bash`.
